@@ -177,10 +177,22 @@ bool LineCarrier::writeReg(unsigned cio, uint8_t reg, uint8_t value)
     return put(ctrl, reg) && put(ctrl, value);
 }
 
+bool LineCarrier::stable(unsigned offset, int reg, uint8_t *value)
+{
+    int same = 0;
+    for (int n = 0; n < MaxReads && same < Same; n++) {
+        uint8_t v;
+        if ((reg >= 0 && !put(offset, reg)) || !get(offset, &v)) return false;
+        if (n && v != *value) { rereads++; same = 0; }
+        *value = v;
+        same++;
+    }
+    return same >= Same;
+}
+
 bool LineCarrier::readReg(unsigned cio, uint8_t reg, uint8_t *value)
 {
-    unsigned ctrl = cio * CIO_STRIDE + CIO_CTRL;
-    return put(ctrl, reg) && get(ctrl, value);
+    return stable(cio * CIO_STRIDE + CIO_CTRL, reg, value);
 }
 
 bool LineCarrier::init(const uint8_t lines[kMonitors], std::string *error)
@@ -209,8 +221,15 @@ bool LineCarrier::init(const uint8_t lines[kMonitors], std::string *error)
         }
     }
     if (!write(lines)) return false;
-    for (unsigned cio = 0; cio < kCios; cio++)
-        if (!writeReg(cio, MCCR, MCCR_ENABLE_ABC)) return false;
+    for (unsigned cio = 0; cio < kCios; cio++) {
+        if (!writeReg(cio, MCCR, MCCR_ENABLE_ABC) || !readReg(cio, MCCR, &v)) return false;
+        if (v != MCCR_ENABLE_ABC) {
+            char text[80];
+            snprintf(text, sizeof text, "CIO %u not enabled, reads 0x%02x", cio, v);
+            *error = text;
+            return false;
+        }
+    }
     error->clear();
     return true;
 }
@@ -236,8 +255,8 @@ bool LineCarrier::read(uint8_t lines[kMonitors])
     for (unsigned cio = 0; cio < kCios; cio++) {
         unsigned base = cio * CIO_STRIDE;
         uint8_t a, b, c;
-        if (!get(base + CIO_A, &a) || !get(base + CIO_C, &c) ||
-            !get(base + CIO_B, &b))
+        if (!stable(base + CIO_A, -1, &a) || !stable(base + CIO_C, -1, &c) ||
+            !stable(base + CIO_B, -1, &b))
             return false;
         ports[2 * cio] = a | (c & 0x0f) << 8;
         ports[2 * cio + 1] = b;

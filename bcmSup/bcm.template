@@ -59,6 +59,13 @@ record(calc, "$(P)$(R)Connected") {
     field(CALC, "A&&B&&C&&D")
 }
 
+record(longin, "$(P)$(R)LinesRereads") {
+    field(DESC, "Gain lines: wrong readings, repeated")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)LINES_REREADS")
+    field(SCAN, "I/O Intr")
+}
+
 record(waveform, "$(P)$(R)Message") {
     field(DESC, "Last message")
     field(DTYP, "asynOctetRead")

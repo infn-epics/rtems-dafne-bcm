@@ -167,7 +167,7 @@ private:
     std::string adcError_, linesError_;         /* already reported */
 
     /* system, address 0 */
-    int pSimulated_, pTswOnline_, pAdcOnline_, pCarrierOnline_, pCalLoaded_, pMessage_, pError_;
+    int pSimulated_, pTswOnline_, pAdcOnline_, pCarrierOnline_, pCalLoaded_, pRereads_, pMessage_, pError_;
     int pEnable_, pUpdates_, pNoBeam_, pTimeouts_, pOverruns_[kModes], pMismatches_[kModes];
     int pRate_, pAge_, pTsw_, pState_, pMode_, pForceState_, pForceMode_, pTswCheck_;
     int pInit_, pLoad_, pCalibrate_, pCalApply_, pTestPattern_, pReset_, pSumsPaused_;
@@ -199,6 +199,7 @@ BcmDriver::BcmDriver(const char *port, const Config &config)
         {"ADC_ONLINE", asynParamInt32, &pAdcOnline_, 0},
         {"CARRIER_ONLINE", asynParamInt32, &pCarrierOnline_, 0},
         {"CAL_LOADED", asynParamInt32, &pCalLoaded_, 0},
+        {"LINES_REREADS", asynParamInt32, &pRereads_, 0},
         {"ERROR", asynParamInt32, &pError_, 0},
         {"ENABLE", asynParamInt32, &pEnable_, 1},
         {"UPDATES", asynParamInt32, &pUpdates_, 0},
@@ -645,6 +646,7 @@ void BcmDriver::housekeeping(double now)
     if (totalsChanged_) publishTotals();
     if (historyChanged_) publishHistory();
     checkCarrier();
+    setIntegerParam(pRereads_, carrier_.rereads);
     if (now - lastRetry_ >= kRetryPeriod) {
         lastRetry_ = now;
         if (!adcOnline_) initAdc();

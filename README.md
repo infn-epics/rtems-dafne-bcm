@@ -48,8 +48,9 @@ by `CalLoad`.
 ## Differences
 
 - The boards are polled every 10 ms; the C program polled continuously, at 100% CPU. The timing word of an event is the last one read before the strobe.
-- 5 us between the accesses to the gain lines board: at full bus speed its Z8536 chips read back
-  wrong data (13 set ups out of 14 on dante064).
+- The gain lines board of dante064 gives wrong readings: at full bus speed nearly always, and an
+  extra bit now and then (2 out of 300) also when read slowly. So there are 5 us between the
+  accesses and a value is good after three equal readings. `LinesRereads` counts the wrong ones.
 - A timing word that changes at the strobe is counted (`Mismatches`). The event is kept, as
   the C program does in practice because of a mistake in its test. `TswCheck` discards it.
 - No table: no charge (NaN, invalid) instead of a wrong one.

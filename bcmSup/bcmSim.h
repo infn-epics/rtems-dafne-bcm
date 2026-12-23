@@ -50,8 +50,10 @@ public:
     bool present;
     int glitches;                       /* lines enabled with all outputs at 0 */
     int tooFast;                        /* accesses without a pause: wrong data */
+    int noise;                          /* an extra bit about every noise readings, 0 never */
 private:
     bool settled_;
+    uint32_t seed_;
     struct Cio { uint8_t reg[64], pointer; bool selected, reset; } cio_[4];
 };
 

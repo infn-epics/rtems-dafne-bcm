@@ -162,6 +162,12 @@ int main(int argc, char **argv)
     memset(set, 0xff, sizeof set);
     check("init with any state of the board", lines.write(set) && lines.init(set, &error) &&
                                                   lines.read(got) && memcmp(set, got, sizeof set) == 0);
+    ok = true;
+    for (int n = 0; n < 500; n++) {
+        for (int m = 0; m < kMonitors; m++) set[m] = (uint8_t) (n * 37 + m * 11);
+        ok = ok && lines.init(set, &error) && lines.read(got) && memcmp(set, got, sizeof set) == 0;
+    }
+    check("500 set ups with noisy readings", ok && lines.rereads > 100);
     check("pause between the accesses", vmio.tooFast == 0);
     vmio.present = false;
     check("missing carrier", !lines.init(set, &error) && !lines.read(got));

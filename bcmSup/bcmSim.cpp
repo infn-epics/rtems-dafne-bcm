@@ -68,7 +68,7 @@ bool SimAdc::write16(unsigned offset, uint16_t value)
 
 /* ---- VMIO12 ---- */
 
-SimCarrier::SimCarrier() : present(true), glitches(0), tooFast(0), settled_(true)
+SimCarrier::SimCarrier() : present(true), glitches(0), tooFast(0), noise(40), settled_(true), seed_(1)
 {
     memset(cio_, 0, sizeof cio_);
     for (int i = 0; i < 4; i++) cio_[i].reset = true;
@@ -103,6 +103,8 @@ bool SimCarrier::read8(unsigned offset, uint8_t *value)
     } else {
         return false;
     }
+    seed_ = seed_ * 1103515245u + 12345u;       /* as the real board */
+    if (noise && (seed_ >> 16) % noise == 0) *value |= 1u << (seed_ >> 28 & 7);
     return true;
 }
 

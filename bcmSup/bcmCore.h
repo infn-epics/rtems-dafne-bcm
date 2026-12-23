@@ -74,16 +74,21 @@ int bitsToGain(uint8_t bits);               /* -1: not a legal pattern */
 
 class LineCarrier {
 public:
-    explicit LineCarrier(BusIo &io) : io_(io) {}
+    explicit LineCarrier(BusIo &io) : rereads(0), io_(io) {}
     /* resets the four CIOs and sets all the ports as outputs. The lines get the
      * values of lines[] (bit n = line n of the monitor) before they are enabled. */
     bool init(const uint8_t lines[kMonitors], std::string *error);
     bool write(const uint8_t lines[kMonitors]);
     bool read(uint8_t lines[kMonitors]);
+    unsigned rereads;                   /* readings that differed from the one before */
 private:
-    /* the Z8536 gives wrong data when the accesses follow at full bus speed:
-     * seen on dante064, 13 set ups out of 14 */
+    /* On dante064 the board gives wrong data when the accesses follow at full bus
+     * speed (13 set ups out of 14), and an extra bit now and then also when they
+     * are slow (2 readings out of 300). So: a pause after each access, and a value
+     * is good when three readings in a row are equal. */
+    enum { Same = 3, MaxReads = 30 };
     bool get(unsigned offset, uint8_t *value);
+    bool stable(unsigned offset, int reg, uint8_t *value);  /* reg < 0: a data port */
     bool put(unsigned offset, uint8_t value);
     bool writeReg(unsigned cio, uint8_t reg, uint8_t value);
     bool readReg(unsigned cio, uint8_t reg, uint8_t *value);
