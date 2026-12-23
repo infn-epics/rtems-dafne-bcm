@@ -23,6 +23,7 @@ P
         'sed "/^# Launch the IOC/,\$d" /epics/ioc/start.sh > /tmp/gen.sh && bash /tmp/gen.sh > /out/ibek.log 2>&1 &&
          cp -rL /epics/runtime /epics/ioc/dbd /epics/ioc/bin/RTEMS-pc686/ioc.boot /out/' ||
         { echo "$1: runtime generation FAILED"; tail -20 "$d/ibek.log"; return 1; }
+    printf 'epicsThreadSleep 3\nBcmTrace BCM 500\n' >> "$d/runtime/st.cmd"
     CA_PORT=$2 NFS_PATH=/$1/export tests/qemu/boot.sh "$d" > "$d/boot.log" 2>&1 & boot=$!
     n=0
     while [ $n -lt 60 ] && ! grep -qs "BCM: ADCs" "$d/console.log"; do sleep 1; n=$((n+1)); done

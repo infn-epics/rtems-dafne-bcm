@@ -69,6 +69,9 @@ if mode == "missing":
     done()
 
 wait("all boards on line", lambda: get("BCM:Connected")[0] == 1)
+console = os.path.join(sys.argv[1], "console.log")
+wait("BcmTrace: strobes and changes of the word", lambda: (lambda t: "# end" in t and t.count("STROBE STROBE") >= 4
+     and "BUS ERROR" not in t.split("readings in")[-1])(open(console, errors="replace").read()))
 check("marked as simulated", get("BCM:Simulated")[0] == 1)
 
 if mode == "readonly":

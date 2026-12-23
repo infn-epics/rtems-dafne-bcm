@@ -115,6 +115,7 @@ public:
     asynStatus writeInt32(asynUser *pasynUser, epicsInt32 value);
     void report(FILE *fp, int details);
     void run();
+    void trace(int ms);
 
 private:
     enum Command { CmdInit = 1, CmdLoad = 2, CmdLines = 4, CmdReset = 8 };
@@ -706,6 +707,64 @@ void BcmDriver::run()
     }
 }
 
+/* Diagnostics: when does the timing word change with respect to the strobe? Reads
+ * both without pauses and prints the changes. Meanwhile there is no acquisition:
+ * the strobes are only seen, and each time the ADCs go back to tracking. */
+void BcmDriver::trace(int ms)
+{
+    struct Change { double t; uint16_t tsw; int cal, mon; };
+    static const char *const names[] = {"waiting", "partial", "STROBE", "OVERRUN", "BUS ERROR"};
+    const size_t limit = 4000;
+    std::vector<Change> changes;
+    changes.reserve(limit);
+    unsigned reads = 0;
+    double longest = 0.0;
+    epicsThreadId self = epicsThreadGetIdSelf();
+    unsigned priority = epicsThreadGetPriority(self);
+
+    lock();
+    if (!adcOnline_ || !tswOnline_) {
+        unlock();
+        printf("%s: timing word or ADCs off line\n", portName);
+        return;
+    }
+    epicsThreadSetPriority(self, epicsThreadPriorityHigh);
+    bool ok = cal_.reset() && mon_.reset();
+    double start = epicsMonotonicGet() * 1e-9, now = start, previous = start;
+    Change last = {0.0, 0, -1, -1};
+    while (ok && now - start < ms * 1e-3 && changes.size() < limit) {
+        Change c;
+        simulate(now);
+        ok = c_.tsw->read16(0, &c.tsw);
+        c.cal = cal_.poll();
+        c.mon = mon_.poll();
+        now = epicsMonotonicGet() * 1e-9;
+        c.t = now - start;
+        if (now - previous > longest) longest = now - previous;
+        previous = now;
+        reads++;
+        if (c.cal == HiAdc::BusError || c.mon == HiAdc::BusError) ok = false;
+        if (c.tsw != last.tsw || c.cal != last.cal || c.mon != last.mon) changes.push_back(c);
+        last = c;
+        if (c.cal >= HiAdc::Ready && c.mon >= HiAdc::Ready && !(cal_.reset() && mon_.reset()))
+            ok = false;
+    }
+    cal_.reset();
+    mon_.reset();
+    haveBefore_ = false;
+    waitingSince_ = -1.0;
+    unlock();
+    epicsThreadSetPriority(self, priority);
+
+    printf("# %s: %u readings in %.1f ms, longest pause %.0f us%s\n", portName, reads,
+           (now - start) * 1e3, longest * 1e6, ok ? "" : ", stopped by a BUS ERROR");
+    printf("# ms word calibration-ADC signal-ADC\n");
+    for (size_t i = 0; i < changes.size(); i++)
+        printf("%.3f 0x%04x %s %s\n", changes[i].t * 1e3, changes[i].tsw, names[changes[i].cal],
+               names[changes[i].mon]);
+    printf("# end\n");
+}
+
 /* ---- iocsh ---- */
 
 static std::vector<BcmDriver *> ports;
@@ -780,6 +839,21 @@ static void cfgCall(const iocshArgBuf *args)
     ports.push_back(new BcmDriver(port, c));
 }
 
+static const iocshArg traceMs = {"duration [ms], 1-1000", iocshArgInt};
+static const iocshArg *const traceArgs[] = {&cfgPort, &traceMs};
+static const iocshFuncDef traceDef = {"BcmTrace", 2, traceArgs};
+
+static void traceCall(const iocshArgBuf *args)
+{
+    int ms = args[1].ival;
+    for (size_t i = 0; args[0].sval && ms > 0 && ms <= 1000 && i < ports.size(); i++)
+        if (strcmp(ports[i]->portName, args[0].sval) == 0) {
+            ports[i]->trace(ms);
+            return;
+        }
+    printf("BcmTrace port ms: unknown port or not 1-1000 ms\n");
+}
+
 /* after iocInit: the records are there for the callbacks */
 static void startThreads(initHookState state)
 {
@@ -795,6 +869,7 @@ static void bcmRegister(void)
     if (done) return;
     done = true;
     iocshRegister(&cfgDef, cfgCall);
+    iocshRegister(&traceDef, traceCall);
     initHookRegister(startThreads);
 }
 extern "C" {

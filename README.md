@@ -53,6 +53,8 @@ by `CalLoad`.
   accesses and a value is good after three equal readings. `LinesRereads` counts the wrong ones.
 - A timing word that changes at the strobe is counted (`Mismatches`). The event is kept, as
   the C program does in practice because of a mistake in its test. `TswCheck` discards it.
+- `BcmTrace BCM 1000` on the IOC console prints when the timing word changes and when the
+  strobes come. The acquisition stops for that time (at most 1 s).
 - No table: no charge (NaN, invalid) instead of a wrong one.
 - The memcached records `WCMT*001_*` and `BCMT*_*` and the `_histo.log` files are **not**
   written. LBUF (buffer length) has no equivalent.
