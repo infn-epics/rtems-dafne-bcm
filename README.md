@@ -58,8 +58,9 @@ by `CalLoad`.
   `Mismatches` and not used. The C program did not notice.
 - `BcmTrace BCM 1000` on the IOC console prints when the timing word changes and when the
   strobes come. The acquisition stops for that time (at most 1 s).
-- Clock: the counter of this CPU runs 2.7% fast with RTEMS and the time was set only at boot, so
-  the time stamps drifted by 1.6 minutes per hour. `NtpClockStart` (parameter `ntp_servers`, by
+- Clock: with RTEMS the counter of this CPU can run at a wrong rate, different from boot to boot
+  (2.7% fast for three boots, right to 0.01% for another), and the time was set only at boot: the
+  time stamps drifted by up to 1.6 minutes per hour. `NtpClockStart` (parameter `ntp_servers`, by
   default ntp1, ntp2 and ntp3.lnf.infn.it) measures the rate and gives EPICS the right time,
   without jumps; without servers it goes on with the last rate. See `ClockSync`, `ClockError`,
   `ClockFast`, `ClockAge` and `NtpClockReport`. `NTPTime` of EPICS base is not useful here: on
