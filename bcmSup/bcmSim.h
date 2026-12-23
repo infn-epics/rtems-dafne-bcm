@@ -44,11 +44,14 @@ public:
     bool write16(unsigned, uint16_t) { return false; }
     bool read8(unsigned offset, uint8_t *value);
     bool write8(unsigned offset, uint8_t value);
+    void settle() { settled_ = true; }
     /* what the Bergoz modules see; 0 on the lines that are not driven */
     unsigned port(int number) const;
     bool present;
     int glitches;                       /* lines enabled with all outputs at 0 */
+    int tooFast;                        /* accesses without a pause: wrong data */
 private:
+    bool settled_;
     struct Cio { uint8_t reg[64], pointer; bool selected, reset; } cio_[4];
 };
 

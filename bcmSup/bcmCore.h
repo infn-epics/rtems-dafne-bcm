@@ -32,6 +32,8 @@ public:
     virtual bool write16(unsigned offset, uint16_t value) = 0;
     virtual bool read8(unsigned offset, uint8_t *value) = 0;
     virtual bool write8(unsigned offset, uint8_t value) = 0;
+    /* pause for the chips that need one between two accesses */
+    virtual void settle() {}
 };
 
 /* ---- timing state word, A16 0x0000 ---- */
@@ -79,6 +81,10 @@ public:
     bool write(const uint8_t lines[kMonitors]);
     bool read(uint8_t lines[kMonitors]);
 private:
+    /* the Z8536 gives wrong data when the accesses follow at full bus speed:
+     * seen on dante064, 13 set ups out of 14 */
+    bool get(unsigned offset, uint8_t *value);
+    bool put(unsigned offset, uint8_t value);
     bool writeReg(unsigned cio, uint8_t reg, uint8_t value);
     bool readReg(unsigned cio, uint8_t reg, uint8_t *value);
     BusIo &io_;

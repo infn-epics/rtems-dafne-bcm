@@ -68,7 +68,7 @@ bool SimAdc::write16(unsigned offset, uint16_t value)
 
 /* ---- VMIO12 ---- */
 
-SimCarrier::SimCarrier() : present(true), glitches(0)
+SimCarrier::SimCarrier() : present(true), glitches(0), tooFast(0), settled_(true)
 {
     memset(cio_, 0, sizeof cio_);
     for (int i = 0; i < 4; i++) cio_[i].reset = true;
@@ -89,8 +89,12 @@ bool SimCarrier::read8(unsigned offset, uint8_t *value)
 {
     *value = 0xff;
     if (!present || offset >= 0x100) return false;
+    if (!settled_) tooFast++;
+    bool wrong = !settled_;
+    settled_ = false;
     Cio &c = cio_[offset >> 6];
     int data = dataRegister(offset);
+    if (wrong) return true;
     if (data >= 0) {
         *value = c.reg[data] | (data == 0x0f ? 0xf0 : 0);   /* high nibble reads as 1 */
     } else if ((offset & 0x3f) == 0x31) {
@@ -105,6 +109,8 @@ bool SimCarrier::read8(unsigned offset, uint8_t *value)
 bool SimCarrier::write8(unsigned offset, uint8_t value)
 {
     if (!present || offset >= 0x100) return false;
+    if (!settled_) tooFast++;
+    settled_ = false;
     Cio &c = cio_[offset >> 6];
     int data = dataRegister(offset);
     if (data == 0x0f) {

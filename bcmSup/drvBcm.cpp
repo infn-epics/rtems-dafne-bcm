@@ -30,6 +30,9 @@
 #define BCM_VME 1
 #include <devLib.h>
 #endif
+#ifdef __rtems__
+#include <rtems/counter.h>
+#endif
 
 #include "bcmCore.h"
 #include "bcmSim.h"
@@ -40,6 +43,8 @@ namespace {
 
 const double kRetryPeriod = 5.0;        /* s, set up of a board that is off line */
 const double kStrobeTimeout = 0.05;     /* s, between the strobes of the two ADCs */
+const uint32_t kSettle = 5000;          /* ns, between accesses to the gain lines */
+const int kSetups = 3;                  /* attempts before an error */
 const int kDefaultGain = 20;            /* dB, as initHWBCM.vi */
 const int kHistory = 1000;              /* events */
 
@@ -52,6 +57,12 @@ public:
     bool write16(unsigned o, uint16_t v) { return devWriteProbe(2, base_ + o, &v) == 0; }
     bool read8(unsigned o, uint8_t *v) { return devReadProbe(1, base_ + o, v) == 0; }
     bool write8(unsigned o, uint8_t v) { return devWriteProbe(1, base_ + o, &v) == 0; }
+    void settle()
+    {
+#ifdef __rtems__
+        rtems_counter_delay_nanoseconds(kSettle);
+#endif
+    }
 private:
     volatile char *base_;
 };
@@ -400,11 +411,14 @@ void BcmDriver::initAdc()
 void BcmDriver::initCarrier()
 {
     std::string error = "no answer";
-    bool ok = (!c_.driveLines || carrier_.init(wanted_, &error)) && carrier_.read(lines_);
+    bool ok = false, before = carrierOnline_;
+    for (int i = 0; i < kSetups && !ok; i++)
+        ok = (!c_.driveLines || carrier_.init(wanted_, &error)) && carrier_.read(lines_);
     carrierOnline_ = ok;
     setIntegerParam(pCarrierOnline_, ok);
     updateFactors();
     if (!ok && error != linesError_) message("gain lines: " + error, true);
+    else if (ok && !before) message(c_.driveLines ? "gain lines set" : "gain lines on line");
     linesError_ = ok ? "" : error;
 }
 
@@ -413,7 +427,10 @@ void BcmDriver::checkCarrier()
 {
     uint8_t now[kMonitors];
     if (!carrierOnline_) return;
-    if (!carrier_.read(now)) {
+    /* one wrong reading must not reset the lines: read again before acting */
+    bool answer = carrier_.read(now);
+    if (!answer || memcmp(now, lines_, sizeof now) != 0) answer = carrier_.read(now);
+    if (!answer) {
         carrierOnline_ = false;
         setIntegerParam(pCarrierOnline_, 0);
         updateFactors();

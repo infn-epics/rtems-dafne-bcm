@@ -162,6 +162,7 @@ int main(int argc, char **argv)
     memset(set, 0xff, sizeof set);
     check("init with any state of the board", lines.write(set) && lines.init(set, &error) &&
                                                   lines.read(got) && memcmp(set, got, sizeof set) == 0);
+    check("pause between the accesses", vmio.tooFast == 0);
     vmio.present = false;
     check("missing carrier", !lines.init(set, &error) && !lines.read(got));
 

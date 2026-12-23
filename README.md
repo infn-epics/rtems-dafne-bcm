@@ -4,8 +4,8 @@ EPICS IOC for the nine LINAC beam charge monitors on **dante064** (VMIVME-7750),
 One IOC replaces both programs of that CPU: the C acquisition (`wcproto_server`) and DEVIL613
 (LabVIEW, classes WCM and BCM).
 
-**Not yet run on the hardware.** Tested on data published by DEVIL613 and in QEMU with
-simulated boards.
+First run on dante064 on 23 December 2026: all the boards on line, noise equal to that of
+DEVIL613. **Not yet checked with a real beam signal** (see below).
 
 ## Boards (all A16)
 
@@ -48,6 +48,8 @@ by `CalLoad`.
 ## Differences
 
 - The boards are polled every 10 ms; the C program polled continuously, at 100% CPU. The timing word of an event is the last one read before the strobe.
+- 5 us between the accesses to the gain lines board: at full bus speed its Z8536 chips read back
+  wrong data (13 set ups out of 14 on dante064).
 - A timing word that changes at the strobe is counted (`Mismatches`). The event is kept, as
   the C program does in practice because of a mistake in its test. `TswCheck` discards it.
 - No table: no charge (NaN, invalid) instead of a wrong one.

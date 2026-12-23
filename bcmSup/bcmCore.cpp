@@ -157,16 +157,30 @@ static void toPorts(const uint8_t lines[kMonitors], uint16_t ports[kPorts])
         }
 }
 
+bool LineCarrier::get(unsigned offset, uint8_t *value)
+{
+    bool ok = io_.read8(offset, value);
+    io_.settle();
+    return ok;
+}
+
+bool LineCarrier::put(unsigned offset, uint8_t value)
+{
+    bool ok = io_.write8(offset, value);
+    io_.settle();
+    return ok;
+}
+
 bool LineCarrier::writeReg(unsigned cio, uint8_t reg, uint8_t value)
 {
     unsigned ctrl = cio * CIO_STRIDE + CIO_CTRL;
-    return io_.write8(ctrl, reg) && io_.write8(ctrl, value);
+    return put(ctrl, reg) && put(ctrl, value);
 }
 
 bool LineCarrier::readReg(unsigned cio, uint8_t reg, uint8_t *value)
 {
     unsigned ctrl = cio * CIO_STRIDE + CIO_CTRL;
-    return io_.write8(ctrl, reg) && io_.read8(ctrl, value);
+    return put(ctrl, reg) && get(ctrl, value);
 }
 
 bool LineCarrier::init(const uint8_t lines[kMonitors], std::string *error)
@@ -177,8 +191,8 @@ bool LineCarrier::init(const uint8_t lines[kMonitors], std::string *error)
     for (unsigned cio = 0; cio < kCios; cio++) {
         unsigned ctrl = cio * CIO_STRIDE + CIO_CTRL;
         /* VMIO12Reset.vi: works whatever the state of the register pointer */
-        if (!io_.read8(ctrl, &v) || !io_.write8(ctrl, MICR) || !io_.read8(ctrl, &v) ||
-            !writeReg(cio, MICR, 1) || !io_.write8(ctrl, 0))
+        if (!get(ctrl, &v) || !put(ctrl, MICR) || !get(ctrl, &v) ||
+            !writeReg(cio, MICR, 1) || !put(ctrl, 0))
             return false;
         for (int i = 0; i < 3; i++) {           /* not inverting, all outputs */
             uint8_t mask = polarity[i] == C_POLARITY ? 0x0f : 0xff, p, d;
@@ -186,7 +200,10 @@ bool LineCarrier::init(const uint8_t lines[kMonitors], std::string *error)
                 !readReg(cio, polarity[i], &p) || !readReg(cio, polarity[i] + 1, &d))
                 return false;
             if ((p & mask) || (d & mask)) {
-                *error = "the port setup does not read back";
+                char text[80];
+                snprintf(text, sizeof text, "setup of CIO %u port %c reads 0x%02x 0x%02x, not 0", cio,
+                         "ABC"[i], p, d);
+                *error = text;
                 return false;
             }
         }
@@ -205,9 +222,9 @@ bool LineCarrier::write(const uint8_t lines[kMonitors])
     for (unsigned cio = 0; cio < kCios; cio++) {
         unsigned base = cio * CIO_STRIDE;
         /* port C: the high nibble is a write mask, 0 writes all four bits */
-        if (!io_.write8(base + CIO_A, ports[2 * cio] & 0xff) ||
-            !io_.write8(base + CIO_C, ports[2 * cio] >> 8 & 0x0f) ||
-            !io_.write8(base + CIO_B, ports[2 * cio + 1] & 0xff))
+        if (!put(base + CIO_A, ports[2 * cio] & 0xff) ||
+            !put(base + CIO_C, ports[2 * cio] >> 8 & 0x0f) ||
+            !put(base + CIO_B, ports[2 * cio + 1] & 0xff))
             return false;
     }
     return true;
@@ -219,8 +236,8 @@ bool LineCarrier::read(uint8_t lines[kMonitors])
     for (unsigned cio = 0; cio < kCios; cio++) {
         unsigned base = cio * CIO_STRIDE;
         uint8_t a, b, c;
-        if (!io_.read8(base + CIO_A, &a) || !io_.read8(base + CIO_C, &c) ||
-            !io_.read8(base + CIO_B, &b))
+        if (!get(base + CIO_A, &a) || !get(base + CIO_C, &c) ||
+            !get(base + CIO_B, &b))
             return false;
         ports[2 * cio] = a | (c & 0x0f) << 8;
         ports[2 * cio + 1] = b;
