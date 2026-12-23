@@ -27,11 +27,80 @@ static std::string slurp(const std::string &path)
     return s.str();
 }
 
+/* The cycle measured on dante064 (word, calibration strobe after 0.04 ms, signal
+ * strobe after 5.1), polled every 10 ms or so from any moment: each event must have
+ * the strobes of one cycle, its word and the one before. */
+static void testPairing()
+{
+    uint32_t seed = 1;
+    int events = 0, wrong = 0, wrongPause = 0, late = 0, resets = 0, lost = 0;
+    for (int run = 0; run < 2000; run++) {
+        SimAdc adc;
+        HiAdc mon(adc, 0), cal(adc, 0x100);
+        std::string error;
+        mon.init(true, &error);
+        cal.init(true, &error);
+        EventPairing pairing;
+        const double period = 20.53;
+        double t = (run % 200) * period / 200, start = t;
+        bool swapped = run % 2;                 /* the order must not matter */
+        int nextCal = 0, nextMon = 0, last = -1, first = -1;
+        while (nextCal * period + 0.04 < t) nextCal++;
+        while (nextMon * period + 5.1 < t) nextMon++;
+        for (int n = 0; n < 400; n++) {
+            seed = seed * 1664525u + 1013904223u;
+            t += run / 200 % 2 ? 10.265 : 10.0 + (seed >> 16) % 100 * 0.01;
+            if (run / 200 % 3 == 2 && n == 200) t += 7 + (seed >> 8) % 40;       /* a long pause */
+            for (;;) {                          /* the strobes up to now, in order */
+                double c = nextCal * period + 0.04, m = nextMon * period + 5.1;
+                if (c > t && m > t) break;
+                int16_t data[kAdcChannels] = {0};
+                bool isCal = c < m;
+                data[0] = isCal ? nextCal++ : nextMon++;
+                adc.strobe(isCal != swapped, data);
+            }
+            int cycle = (int) floor(t / period);
+            uint16_t word = (cycle % 50 ? 1 + cycle % 2 : 4) | (t - cycle * period > 10.2 ? 0xc000 : 0);
+            HiAdc &one = swapped ? mon : cal, &two = swapped ? cal : mon;
+            HiAdc::Status s1 = one.poll(), s2 = two.poll();
+            EventPairing::Action a = pairing.poll(word, s1, s2, t * 1e-3);
+            int16_t d1[kAdcChannels], d2[kAdcChannels];
+            switch (a) {
+            case EventPairing::Event: {
+                one.read(d1); two.read(d2);
+                int k = d1[0];
+                uint16_t is = k % 50 ? 1 + k % 2 : 4, was = (k - 1) % 50 ? 1 + (k - 1) % 2 : 4;
+                if (d2[0] != k || (pairing.at() & kTswMask) != is || (pairing.before() & kTswMask) != was)
+                    (run / 200 % 3 == 2 && n >= 200 ? wrongPause : wrong)++;
+                if (first < 0 && t - start > 5 * period) late++;
+                if (first < 0) first = k;
+                if (last >= 0) lost += k - last - 1;
+                last = k;
+                events++;
+                break;
+            }
+            case EventPairing::ResetCal: one.reset(); resets++; break;
+            case EventPairing::ResetMon: two.reset(); resets++; break;
+            case EventPairing::None: break;
+            default: one.reset(); two.reset();
+            }
+        }
+    }
+    printf("     %d events, %d wrong, %d wrong after a pause, %d lost, %d resynchronized\n", events, wrong, wrongPause, lost, resets);
+    check("strobes and timing word of the same cycle", events > 350000 && wrong == 0);
+    /* a poll late by 5 ms or more that comes just in the 0.04 ms between the change of
+     * the word and the strobe can't be recognized: 2 events each time */
+    check("the same after a pause of the polling", wrongPause <= 6);
+    check("starts within 5 cycles from any moment", late == 0 && resets > 0);
+}
+
 int main(int argc, char **argv)
 {
     std::string dir = argc > 1 ? argv[1] : "tests/data", error, line;
     GainTable bergoz, toroids;
     double trim[kMonitors] = {0}, b[kMonitors] = {0}, t[kMonitors] = {0};
+
+    testPairing();
 
     /* calibration files */
     check("Bergoz table", parseGainTable(slurp(dir + "/WCMCalBergoz"), &bergoz, &error) &&

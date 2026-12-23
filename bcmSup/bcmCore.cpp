@@ -113,6 +113,62 @@ bool HiAdc::read(int16_t counts[kAdcChannels])
 
 bool HiAdc::reset() { return io_.write16(offset_ + ADC_SCSR, ADC_TRACK); }
 
+/* ---- event pairing ---- */
+
+const double kStrobeTimeout = 0.05;     /* s, one ADC only */
+
+void EventPairing::restart()
+{
+    before_ = first_ = eventBefore_ = eventAt_ = 0;
+    haveBefore_ = fresh_ = waiting_ = calFirst_ = false;
+    since_ = 0.0;
+}
+
+EventPairing::Action EventPairing::poll(uint16_t tsw, HiAdc::Status cal, HiAdc::Status mon, double now)
+{
+    if (cal == HiAdc::BusError || mon == HiAdc::BusError) { restart(); return BusError; }
+    if (cal == HiAdc::Overrun || mon == HiAdc::Overrun) { restart(); return Overrun; }
+    if (cal == HiAdc::Waiting && mon == HiAdc::Waiting) {
+        /* only the first time: later it could be the word of the next strobe */
+        if (!haveBefore_) {
+            before_ = tsw;
+            haveBefore_ = fresh_ = true;
+        }
+        waiting_ = false;
+        return None;
+    }
+    if (cal == HiAdc::Ready && mon == HiAdc::Ready) {
+        if (waiting_ && ((tsw ^ first_) & kTswMask)) {
+            /* the first ADC has the cycle before: its data go, the other waits for it */
+            Action action = calFirst_ ? ResetCal : ResetMon;
+            before_ = first_;
+            haveBefore_ = true;
+            fresh_ = false;
+            first_ = tsw;
+            calFirst_ = !calFirst_;
+            since_ = now;
+            return action;
+        }
+        /* fresh and equal: taken in the 0.04 ms between the change and the strobe */
+        bool known = haveBefore_ && !(fresh_ && !((tsw ^ before_) & kTswMask));
+        eventBefore_ = before_;
+        eventAt_ = before_ = tsw;       /* now it is the word before the next event */
+        haveBefore_ = true;
+        fresh_ = waiting_ = false;
+        return known ? Event : Skip;
+    }
+    if (!waiting_) {
+        waiting_ = true;
+        calFirst_ = cal != HiAdc::Waiting;
+        first_ = tsw;
+        since_ = now;
+    } else if (now - since_ > kStrobeTimeout) {
+        restart();
+        return TimedOut;
+    }
+    return None;
+}
+
 /* ---- digital lines ---- */
 
 const unsigned kCios = 4, kPorts = 8;

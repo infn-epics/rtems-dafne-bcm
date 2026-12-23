@@ -122,7 +122,7 @@ record(longin, "$(P)$(R)OverrunsE") {
 }
 
 record(longin, "$(P)$(R)MismatchesE") {
-    field(DESC, "Timing changed at the strobe, electrons")
+    field(DESC, "Strobes of two cycles, electrons")
     field(DTYP, "asynInt32")
     field(INP, "@asyn($(PORT),0)MISMATCHES_E")
     field(SCAN, "I/O Intr")
@@ -136,7 +136,7 @@ record(longin, "$(P)$(R)OverrunsP") {
 }
 
 record(longin, "$(P)$(R)MismatchesP") {
-    field(DESC, "Timing changed at the strobe, positrons")
+    field(DESC, "Strobes of two cycles, positrons")
     field(DTYP, "asynInt32")
     field(INP, "@asyn($(PORT),0)MISMATCHES_P")
     field(SCAN, "I/O Intr")
@@ -226,12 +226,12 @@ record(mbbo, "$(P)$(R)ForceMode") {
     field(NOBT, "2")
 }
 
-record(bo, "$(P)$(R)TswCheck") {
-    field(DESC, "Discard events with changed timing")
+record(bo, "$(P)$(R)TswAt") {
+    field(DESC, "Timing word of an event")
     field(DTYP, "asynInt32")
-    field(OUT, "@asyn($(PORT),0)TSW_CHECK")
-    field(ZNAM, "Count only")
-    field(ONAM, "Discard")
+    field(OUT, "@asyn($(PORT),0)TSW_AT")
+    field(ZNAM, "Before strobe")
+    field(ONAM, "At strobe")
 }
 
 record(bo, "$(P)$(R)Init") {

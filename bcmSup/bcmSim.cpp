@@ -159,12 +159,12 @@ double SimBeam::noise()
     return (seed_ >> 16 & 0x7fff) / 32768.0 - 0.5;
 }
 
-void SimBeam::shoot(uint16_t tsw, const uint8_t lines[kMonitors], SimAdc *adc, int monModule,
-                    int calModule)
+void SimBeam::shoot(uint16_t tsw, const uint8_t lines[kMonitors], int16_t mon[kAdcChannels],
+                    int16_t cal[kAdcChannels])
 {
     Timing t = decodeTsw(tsw);
     unsigned path = monitorsOnPath(t.state, t.mode);
-    int16_t mon[kAdcChannels] = {0}, cal[kAdcChannels] = {0};
+    for (int i = 0; i < kAdcChannels; i++) mon[i] = cal[i] = 0;
     for (int m = 0; m < kMonitors; m++) {
         /* about 1 nC, 0.45 V/nC at 20 dB, 10 V full scale; other gains scale it */
         int dB = bitsToGain(lines[m]);
@@ -175,8 +175,6 @@ void SimBeam::shoot(uint16_t tsw, const uint8_t lines[kMonitors], SimAdc *adc, i
         mon[m] = (int16_t) (counts < -2048 ? -2048 : counts > 2047 ? 2047 : counts);
         cal[m] = (int16_t) (6.5 * gain * 204.8 + noise());
     }
-    adc->strobe(monModule, mon);
-    adc->strobe(calModule, cal);
 }
 
 } /* namespace bcm */

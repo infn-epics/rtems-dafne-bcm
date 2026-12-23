@@ -107,7 +107,7 @@ def screen():
                                    ("TSW", "TSW", 35, 70, {"fmt": 4}), ("Events", "Updates", 50, 80, {}),
                                    ("Rate", "Rate", 35, 70, {"units": True}), ("Age", "DataAge", 32, 60, {"units": True}),
                                    ("Overruns e / p", "OverrunsE", 95, 60, {}), ("", "OverrunsP", 0, 60, {}),
-                                   ("Timing changed e / p", "MismatchesE", 135, 60, {}), ("", "MismatchesP", 0, 60, {})):
+                                   ("Mixed cycles e / p", "MismatchesE", 135, 60, {}), ("", "MismatchesP", 0, 60, {})):
         if text:
             w.append(label(text, x, y, lw))
         w.append(update(SYS + name, x + lw, y, vw, **kw))
@@ -148,7 +148,7 @@ def screen():
           label("Test only:", 12, y + 40, 70, bold=True), label("force state", 86, y + 40, 75),
           combo(SYS + "ForceState", 162, y + 40, 80), combo(SYS + "ForceMode", 248, y + 40, 100),
           label("fixed ADC values", 372, y + 40, 110), toggle(SYS + "TestPattern", 484, y + 40, 122, on=RED),
-          label("changed timing", 640, y + 40, 100), toggle(SYS + "TswCheck", 746, y + 40, 100)]
+          label("timing word", 640, y + 40, 100), toggle(SYS + "TswAt", 746, y + 40, 100)]
 
     # last events and sums
     events, sums = [], []

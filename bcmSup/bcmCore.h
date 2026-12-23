@@ -62,6 +62,33 @@ private:
     unsigned offset_;
 };
 
+/* Which readings of the two ADCs and of the timing word belong together. Measured
+ * on dante064, in ms of the 50 Hz cycle: the word changes at 0, the calibration ADC
+ * strobes at 0.04 and the signal ADC at 5.1; then all stays the same until the next
+ * cycle. The word changes at every cycle, so two strobes with different words are
+ * not of the same cycle. The order of the two ADCs does not matter. */
+class EventPairing {
+public:
+    enum Action {
+        None,
+        Event,          /* read both ADCs: before() and at() are its words */
+        ResetCal, ResetMon,     /* that ADC holds the cycle before the one of the other */
+        Overrun, TimedOut, Skip,        /* reset both; Skip: word before not known */
+        BusError
+    };
+    EventPairing() { restart(); }
+    void restart();                     /* after a reset of the ADCs */
+    /* the word has to be read before the status of the ADCs */
+    Action poll(uint16_t tsw, HiAdc::Status cal, HiAdc::Status mon, double now);
+    uint16_t before() const { return eventBefore_; }    /* as the C program */
+    uint16_t at() const { return eventAt_; }
+private:
+    uint16_t before_, first_, eventBefore_, eventAt_;
+    bool haveBefore_, fresh_;           /* fresh_: before_ not from an event */
+    bool waiting_, calFirst_;           /* waiting_: one ADC only has data */
+    double since_;
+};
+
 /* ---- gain, inversion and calibration lines: VMIO14 on an OR VMIO12 carrier ---- */
 
 enum Line { LineGain = 0, LineInvert = 6, LineCal = 7 };

@@ -42,7 +42,6 @@ using namespace bcm;
 namespace {
 
 const double kRetryPeriod = 5.0;        /* s, set up of a board that is off line */
-const double kStrobeTimeout = 0.05;     /* s, between the strobes of the two ADCs */
 const uint32_t kSettle = 5000;          /* ns, between accesses to the gain lines */
 const int kSetups = 3;                  /* attempts before an error */
 const int kDefaultGain = 20;            /* dB, as initHWBCM.vi */
@@ -130,7 +129,7 @@ private:
     void adcFailed(const char *why);
     void discard(int *counters, const int *parameters, int i);
     void poll(double now);
-    void process(uint16_t before, uint16_t after, double now);
+    void process(uint16_t tsw, double now);
     void calibrate(const double volts[kMonitors]);
     void publish(int parameter, const double *values, int n, int addr = 0);
     void publishTotals();
@@ -153,9 +152,7 @@ private:
     GainTable bergoz_, toroids_;
     bool calibrated_;
     double trim_[kMonitors], factor_[kMonitors], calFactor_[kMonitors];
-    bool haveBefore_;
-    uint16_t before_;                           /* timing word before the strobe */
-    double waitingSince_;                       /* one ADC only strobed; < 0: no */
+    EventPairing pairing_;
     Totals totals_;
     double last_[kModes][kStates][kMonitors];
     std::vector<double> history_[kModes][kMonitors];
@@ -163,14 +160,15 @@ private:
     bool historyChanged_, totalsChanged_;
     int updates_, lastUpdates_, noBeam_, timeouts_;
     int overruns_[kModes], mismatches_[kModes];
-    double start_, lastEvent_, lastHousekeeping_, lastRetry_, nextShot_;
+    double start_, lastEvent_, lastHousekeeping_, lastRetry_, nextShot_, simNext_;
+    int16_t simMon_[kAdcChannels], simCal_[kAdcChannels];
     int shots_;
     std::string adcError_, linesError_;         /* already reported */
 
     /* system, address 0 */
     int pSimulated_, pTswOnline_, pAdcOnline_, pCarrierOnline_, pCalLoaded_, pRereads_, pMessage_, pError_;
     int pEnable_, pUpdates_, pNoBeam_, pTimeouts_, pOverruns_[kModes], pMismatches_[kModes];
-    int pRate_, pAge_, pTsw_, pState_, pMode_, pForceState_, pForceMode_, pTswCheck_;
+    int pRate_, pAge_, pTsw_, pState_, pMode_, pForceState_, pForceMode_, pTswAt_;
     int pInit_, pLoad_, pCalibrate_, pCalApply_, pTestPattern_, pReset_, pSumsPaused_;
     int pCharges_, pRawMon_, pRawCal_, pEvents_[kModes];
     /* each monitor */
@@ -190,9 +188,9 @@ BcmDriver::BcmDriver(const char *port, const Config &config)
       c_(config), mon_(*config.adc, config.monModule * 0x100),
       cal_(*config.adc, config.calModule * 0x100), carrier_(*config.carrier), adcOnline_(false),
       tswOnline_(false), carrierOnline_(false), started_(false), commands_(0), calibrated_(false),
-      haveBefore_(false), before_(0), waitingSince_(-1.0), historyChanged_(false),
-      totalsChanged_(true), updates_(0), lastUpdates_(0), noBeam_(0), timeouts_(0), start_(0.0),
-      lastEvent_(-1.0), lastHousekeeping_(0.0), lastRetry_(0.0), nextShot_(0.0), shots_(0)
+      historyChanged_(false), totalsChanged_(true), updates_(0), lastUpdates_(0), noBeam_(0), timeouts_(0), start_(0.0),
+      lastEvent_(-1.0), lastHousekeeping_(0.0), lastRetry_(0.0), nextShot_(0.0), simNext_(0.0),
+      shots_(0)
 {
     struct { const char *name; asynParamType type; int *index; int value; } params[] = {
         {"SIMULATED", asynParamInt32, &pSimulated_, config.sim != NULL},
@@ -217,7 +215,7 @@ BcmDriver::BcmDriver(const char *port, const Config &config)
         {"MODE", asynParamInt32, &pMode_, 0},
         {"FORCE_STATE", asynParamInt32, &pForceState_, 0},
         {"FORCE_MODE", asynParamInt32, &pForceMode_, 0},
-        {"TSW_CHECK", asynParamInt32, &pTswCheck_, 0},
+        {"TSW_AT", asynParamInt32, &pTswAt_, 0},
         {"INIT", asynParamInt32, &pInit_, 0},
         {"LOAD", asynParamInt32, &pLoad_, 0},
         {"CALIBRATE", asynParamInt32, &pCalibrate_, 0},
@@ -304,7 +302,7 @@ asynStatus BcmDriver::writeInt32(asynUser *pasynUser, epicsInt32 value)
             wanted_[m] = value ? wanted_[m] | mask : wanted_[m] & ~mask;
         }
         commands_ |= CmdLines;
-    } else if (p != pEnable_ && p != pForceState_ && p != pForceMode_ && p != pTswCheck_ &&
+    } else if (p != pEnable_ && p != pForceState_ && p != pForceMode_ && p != pTswAt_ &&
                p != pCalibrate_ && p != pCalApply_ && p != pTestPattern_) {
         epicsSnprintf(pasynUser->errorMessage, pasynUser->errorMessageSize, "read only");
         return asynError;
@@ -402,8 +400,7 @@ void BcmDriver::initAdc()
 {
     std::string error;
     adcOnline_ = cal_.init(c_.range10V, &error) && mon_.init(c_.range10V, &error);
-    haveBefore_ = false;
-    waitingSince_ = -1.0;
+    pairing_.restart();
     setIntegerParam(pAdcOnline_, adcOnline_);
     if (adcOnline_) message("ADCs initialized");
     else if (error != adcError_) message("ADCs: " + error, true);
@@ -487,7 +484,7 @@ void BcmDriver::calibrate(const double volts[kMonitors])
     else message("calibration factors not in 0-1:" + bad, true);
 }
 
-void BcmDriver::process(uint16_t before, uint16_t after, double now)
+void BcmDriver::process(uint16_t tsw, double now)
 {
     int16_t mon[kAdcChannels], cal[kAdcChannels];
     double rawMon[kAdcChannels], rawCal[kAdcChannels], charge[kMonitors], calVolts[kMonitors];
@@ -501,16 +498,12 @@ void BcmDriver::process(uint16_t before, uint16_t after, double now)
         }
 
     int state = integer(pForceState_) - 1, mode = integer(pForceMode_) - 1;
-    Timing t = decodeTsw(forceTsw(before, state, mode));
+    Timing t = decodeTsw(forceTsw(tsw, state, mode));
     updateTimeStamp();
     lastEvent_ = now;
-    setIntegerParam(pTsw_, before);
+    setIntegerParam(pTsw_, tsw);
     setIntegerParam(pState_, t.state + 1);
     setIntegerParam(pMode_, t.mode);
-    if (state < 0 && ((before ^ after) & kTswMask)) {
-        setIntegerParam(pMismatches_[t.mode], ++mismatches_[t.mode]);
-        if (integer(pTswCheck_)) { callParamCallbacks(); return; }
-    }
 
     for (int i = 0; i < kAdcChannels; i++) {
         rawMon[i] = mon[i];
@@ -563,8 +556,6 @@ void BcmDriver::adcFailed(const char *why)
 void BcmDriver::discard(int *counters, const int *parameters, int i)
 {
     setIntegerParam(parameters[i], ++counters[i]);
-    waitingSince_ = -1.0;
-    haveBefore_ = false;
     if (!cal_.reset() || !mon_.reset()) adcFailed("bus error");
     callParamCallbacks();
 }
@@ -580,26 +571,34 @@ void BcmDriver::poll(double now)
     }
     if (!adcOnline_ || !answer) return;
 
-    /* the word is read before the status: with no strobe yet, it is the one
-     * that comes before the strobe */
+    /* the word is read before the status: see EventPairing */
     HiAdc::Status cal = cal_.poll(), mon = mon_.poll();
-    int mode = decodeTsw(haveBefore_ ? before_ : tsw).mode;
-    if (cal == HiAdc::BusError || mon == HiAdc::BusError) {
-        adcFailed("bus error");
-    } else if (cal == HiAdc::Overrun || mon == HiAdc::Overrun) {
+    EventPairing::Action action = pairing_.poll(tsw, cal, mon, now);
+    int mode = decodeTsw(tsw).mode;
+    switch (action) {
+    case EventPairing::None:
+        break;
+    case EventPairing::Event:
+        process(integer(pTswAt_) ? pairing_.at() : pairing_.before(), now);
+        break;
+    case EventPairing::ResetCal:                /* strobes of two different cycles */
+    case EventPairing::ResetMon:
+        setIntegerParam(pMismatches_[mode], ++mismatches_[mode]);
+        if (!(action == EventPairing::ResetCal ? cal_ : mon_).reset()) adcFailed("bus error");
+        callParamCallbacks();
+        break;
+    case EventPairing::Overrun:
         discard(overruns_, pOverruns_, mode);
-    } else if (cal == HiAdc::Ready && mon == HiAdc::Ready) {
-        process(haveBefore_ ? before_ : tsw, tsw, now);
-        waitingSince_ = -1.0;
-        haveBefore_ = false;
-    } else if (cal == HiAdc::Waiting && mon == HiAdc::Waiting) {
-        before_ = tsw;
-        haveBefore_ = true;
-        waitingSince_ = -1.0;
-    } else if (waitingSince_ < 0.0) {
-        waitingSince_ = now;
-    } else if (now - waitingSince_ > kStrobeTimeout) {
+        break;
+    case EventPairing::TimedOut:
         discard(&timeouts_, &pTimeouts_, 0);
+        break;
+    case EventPairing::Skip:
+        if (!cal_.reset() || !mon_.reset()) adcFailed("bus error");
+        break;
+    case EventPairing::BusError:
+        adcFailed("bus error");
+        break;
     }
 }
 
@@ -656,13 +655,14 @@ void BcmDriver::housekeeping(double now)
     callParamCallbacks();
 }
 
-/* 10 Hz, all states in turn, electrons and positrons */
+/* 10 Hz, all states in turn, electrons and positrons. As on dante064 the word of an
+ * event changes just before its strobes, and the beam follows the word before. */
 void BcmDriver::simulate(double now)
 {
     static const uint16_t word[] = {0x0004, 0x0008, 0x0010, 0x0100, 0x0044, 0x0048, 0x0050, 0x0240};
     if (!c_.sim || now < nextShot_) return;
-    nextShot_ = now - nextShot_ > 0.5 ? now + 0.05 : nextShot_ + 0.05;
-    if (shots_ % 2) {                           /* the word changes between the strobes */
+    if (shots_ % 2 == 0) {
+        nextShot_ = now + 0.005;                /* of the signal strobe */
         uint8_t lines[kMonitors];               /* as driven, not as wanted */
         for (int m = 0; m < kMonitors; m++) {
             lines[m] = 0;
@@ -671,9 +671,13 @@ void BcmDriver::simulate(double now)
                 lines[m] |= (c_.sim->carrier.port(p.port) >> p.bit & 1) << l;
             }
         }
-        c_.sim->beam.shoot(c_.sim->tsw.word, lines, &c_.sim->adc, c_.monModule, c_.calModule);
-    } else {
+        c_.sim->beam.shoot(c_.sim->tsw.word, lines, simMon_, simCal_);
         c_.sim->tsw.word = word[shots_ / 2 % 8];
+        c_.sim->adc.strobe(c_.calModule, simCal_);
+        simNext_ = now - simNext_ > 0.2 ? now + 0.1 : simNext_ + 0.1;
+    } else {
+        c_.sim->adc.strobe(c_.monModule, simMon_);
+        nextShot_ = simNext_;
     }
     shots_++;
 }
@@ -701,7 +705,7 @@ void BcmDriver::run()
             poll(now);
         } else if (adcOnline_) {                /* no old events when it restarts */
             if (!cal_.reset() || !mon_.reset()) adcFailed("bus error");
-            haveBefore_ = false;
+            pairing_.restart();
         }
         housekeeping(now);
     }
@@ -751,8 +755,7 @@ void BcmDriver::trace(int ms)
     }
     cal_.reset();
     mon_.reset();
-    haveBefore_ = false;
-    waitingSince_ = -1.0;
+    pairing_.restart();
     unlock();
     epicsThreadSetPriority(self, priority);
 
@@ -814,6 +817,7 @@ static void cfgCall(const iocshArgBuf *args)
     c.sim = NULL;
     if (sim) {
         c.sim = new Simulation;
+        c.sim->tsw.word = 0x0240;
         c.tsw = &c.sim->tsw;
         c.adc = &c.sim->adc;
         c.carrier = &c.sim->carrier;

@@ -61,8 +61,8 @@ private:
 class SimBeam {
 public:
     SimBeam() : seed_(1) {}
-    void shoot(uint16_t tsw, const uint8_t lines[kMonitors], SimAdc *adc, int monModule,
-               int calModule);
+    void shoot(uint16_t tsw, const uint8_t lines[kMonitors], int16_t mon[kAdcChannels],
+               int16_t cal[kAdcChannels]);
 private:
     double noise();
     uint32_t seed_;

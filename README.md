@@ -47,12 +47,15 @@ by `CalLoad`.
 
 ## Differences
 
-- The boards are polled every 10 ms; the C program polled continuously, at 100% CPU. The timing word of an event is the last one read before the strobe.
+- The boards are polled every 10 ms; the C program polled continuously, at 100% CPU. 
 - The gain lines board of dante064 gives wrong readings: at full bus speed nearly always, and an
   extra bit now and then (2 out of 300) also when read slowly. So there are 5 us between the
   accesses and a value is good after three equal readings. `LinesRereads` counts the wrong ones.
-- A timing word that changes at the strobe is counted (`Mismatches`). The event is kept, as
-  the C program does in practice because of a mistake in its test. `TswCheck` discards it.
+- Timing measured on dante064 (`BcmTrace`): the timing word changes 0.04 ms before the strobe of
+  the calibration ADC, the signal ADC strobes 5.1 ms later. An event has the word **before** the
+  strobes, as in the C program; `TswAt` = "At strobe" takes the new one. To check with beam.
+- Strobes of two different cycles (the acquisition started between the two) are counted in
+  `Mismatches` and not used. The C program did not notice.
 - `BcmTrace BCM 1000` on the IOC console prints when the timing word changes and when the
   strobes come. The acquisition stops for that time (at most 1 s).
 - No table: no charge (NaN, invalid) instead of a wrong one.
