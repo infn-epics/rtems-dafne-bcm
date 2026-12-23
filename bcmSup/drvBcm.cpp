@@ -36,6 +36,7 @@
 
 #include "bcmCore.h"
 #include "bcmSim.h"
+#include "ntpClock.h"
 
 using namespace bcm;
 
@@ -167,6 +168,7 @@ private:
 
     /* system, address 0 */
     int pSimulated_, pTswOnline_, pAdcOnline_, pCarrierOnline_, pCalLoaded_, pRereads_, pMessage_, pError_;
+    int pClockSync_, pClockError_, pClockFast_, pClockAge_;
     int pEnable_, pUpdates_, pNoBeam_, pTimeouts_, pOverruns_[kModes], pMismatches_[kModes];
     int pRate_, pAge_, pTsw_, pState_, pMode_, pForceState_, pForceMode_, pTswAt_;
     int pInit_, pLoad_, pCalibrate_, pCalApply_, pTestPattern_, pReset_, pSumsPaused_;
@@ -199,6 +201,10 @@ BcmDriver::BcmDriver(const char *port, const Config &config)
         {"CARRIER_ONLINE", asynParamInt32, &pCarrierOnline_, 0},
         {"CAL_LOADED", asynParamInt32, &pCalLoaded_, 0},
         {"LINES_REREADS", asynParamInt32, &pRereads_, 0},
+        {"CLOCK_SYNC", asynParamInt32, &pClockSync_, 0},
+        {"CLOCK_ERROR", asynParamFloat64, &pClockError_, 0},
+        {"CLOCK_FAST", asynParamFloat64, &pClockFast_, 0},
+        {"CLOCK_AGE", asynParamFloat64, &pClockAge_, 0},
         {"ERROR", asynParamInt32, &pError_, 0},
         {"ENABLE", asynParamInt32, &pEnable_, 1},
         {"UPDATES", asynParamInt32, &pUpdates_, 0},
@@ -638,8 +644,15 @@ void BcmDriver::housekeeping(double now)
 {
     double elapsed = now - lastHousekeeping_;
     if (elapsed < 1.0) return;
-    setDoubleParam(pRate_, (updates_ - lastUpdates_) / elapsed);
-    setDoubleParam(pAge_, now - (lastEvent_ < 0.0 ? start_ : lastEvent_));
+    NtpClockStatus clock;
+    ntpClockStatus(&clock);
+    setIntegerParam(pClockSync_, clock.synchronized);
+    setDoubleParam(pClockError_, clock.error * 1e3);
+    setDoubleParam(pClockFast_, (1.0 / clock.rate - 1.0) * 100.0);
+    setDoubleParam(pClockAge_, clock.age);
+    /* seconds of the counter -> true ones */
+    setDoubleParam(pRate_, (updates_ - lastUpdates_) / (elapsed * clock.rate));
+    setDoubleParam(pAge_, (now - (lastEvent_ < 0.0 ? start_ : lastEvent_)) * clock.rate);
     lastUpdates_ = updates_;
     lastHousekeeping_ = now;
     updateTimeStamp();

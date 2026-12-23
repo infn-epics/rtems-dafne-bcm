@@ -76,8 +76,20 @@ entity_models:
         description: |-
           Poll period [ms], not below the 10 ms clock tick on RTEMS-pc686
         default: 10
+      ntp_servers:
+        type: str
+        description: |-
+          Addresses of the NTP servers, separated by spaces: the clock of the board has a
+          wrong rate. Empty: the system time, set at boot. Default: ntp1, ntp2, ntp3.lnf.infn.it
+        default: "193.206.84.121 193.206.84.122 193.206.84.123"
+      ntp_period:
+        type: int
+        description: |-
+          Time between the NTP requests [s]
+        default: 60
     pre_init:
       - value: |
+          {% if ntp_servers %}NtpClockStart("{{ntp_servers}}", {{ntp_period}}){% endif %}
           BcmConfigure("{{PORT}}", "{{mode}}", {{tsw_address}}, {{adc_address}}, {{signal_module}}, {{cal_module}}, {{adc_range}}, {{lines_address}}, {{1 if drive_lines else 0}}, "{{cal_dir}}", {{poll_ms}})
     databases:
       - file: "$(DAFNEBCM)/db/bcm.template"

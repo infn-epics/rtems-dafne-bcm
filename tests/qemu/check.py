@@ -2,6 +2,7 @@
 """End to end test of the RTEMS IOC started by boot.sh (simulated boards), over
 Channel Access:  check.py <directory of boot.sh> sim|missing|readonly
 Needs caget/caput."""
+import datetime
 import math
 import os
 import subprocess
@@ -72,6 +73,8 @@ wait("all boards on line", lambda: get("BCM:Connected")[0] == 1)
 console = os.path.join(sys.argv[1], "console.log")
 wait("BcmTrace: strobes and changes of the word", lambda: (lambda t: "# end" in t and t.count("STROBE STROBE") >= 4
      and "BUS ERROR" not in t.split("readings in")[-1])(open(console, errors="replace").read()))
+boot = open(console, errors="replace").read().split("iocRun")[0]
+check("no errors at start-up", "ERROR" not in boot and "rror:" not in boot, [l for l in boot.splitlines() if "ERROR" in l or "rror:" in l])
 check("marked as simulated", get("BCM:Simulated")[0] == 1)
 
 if mode == "readonly":
@@ -89,6 +92,29 @@ check("20 dB, INV and CAL off at start",
       and all(v == [0] for v in get(*[f"BCM{n}:{l}RB" for n in NAMES for l in ("Invert", "CalLine")])))
 factors = [v[0] for v in get(*[f"BCM{n}:Factor" for n in NAMES])]
 check("factors of the 20 dB row", factors == [.549, .55, .5, .424, .417, .405, .5, .55, .428], factors)
+
+# the time of the test server is 2.7% slow: the IOC has to follow it
+off = os.path.join(sys.argv[1], "..", "ntp.off")
+start, mono = map(float, open(os.path.join(sys.argv[1], "..", "ntpd.log")).readline().split())
+
+
+def clock_error():
+    """time stamp of a new event - time of the server [s]"""
+    p = subprocess.Popen(["camonitor", "-t", "s", P + "BCM:Updates"], env=env, stdout=subprocess.PIPE, text=True)
+    for _ in range(4):
+        line = p.stdout.readline().split()
+    now = start + (time.monotonic() - mono) / 1.027
+    p.kill()
+    return datetime.datetime.strptime(" ".join(line[1:3])[:26], "%Y-%m-%d %H:%M:%S.%f").timestamp() - now
+
+
+wait("NTP: second server used, rate measured", lambda: get("BCM:ClockSync")[0] == 1
+     and abs(get("BCM:ClockFast")[0] - 2.7) < 0.3, 40)
+time.sleep(6)
+e = [clock_error() for _ in range(5)]
+check("NTP: time stamps right", max(map(abs, e)) < 0.06, e)
+open(off, "w").close()
+off_since = time.time()
 
 u0, t0 = get("BCM:Updates")[0], time.time()
 time.sleep(5)
@@ -172,4 +198,13 @@ check("the old one stays in use", get("BCMTE001:Factor")[0] == factors[0])
 open(name, "w").write(good)
 put("BCM:CalLoad", 1)
 wait("loaded again", lambda: "calibration loaded" in text(), 8)
+
+wait("NTP: servers lost reported", lambda: get("BCM:ClockSync")[0] == 0, 50)
+e = clock_error()
+print(f"     {e * 1e3:.0f} ms after {time.time() - off_since:.0f} s without servers")
+check("NTP: time still right without servers", abs(e) < 0.2, e)
+os.remove(off)
+wait("NTP: found again", lambda: get("BCM:ClockSync")[0] == 1, 20)
+time.sleep(5)
+check("NTP: and right", abs(clock_error()) < 0.1)
 done()

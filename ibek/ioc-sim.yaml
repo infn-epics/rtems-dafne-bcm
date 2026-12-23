@@ -5,6 +5,8 @@ entities:
     PORT: BCM
     P: "TEST:"
     mode: SIM
+    ntp_servers: "10.0.2.2:9 10.0.2.2:15123"     # the first does not answer
+    ntp_period: 4
   - type: DafneBcm.Monitor
     PORT: BCM
     P: "TEST:"

@@ -12,6 +12,8 @@ endif
 bcm_SRCS += bcmCore.cpp
 bcm_SRCS += bcmSim.cpp
 bcm_SRCS += drvBcm.cpp
+bcm_SRCS += ntpModel.cpp
+bcm_SRCS += ntpClock.cpp
 
 bcm_LIBS += asyn
 bcm_LIBS += $(EPICS_BASE_IOC_LIBS)

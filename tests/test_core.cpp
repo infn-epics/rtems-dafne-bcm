@@ -9,6 +9,7 @@
 
 #include "bcmCore.h"
 #include "bcmSim.h"
+#include "ntpClock.h"
 
 using namespace bcm;
 
@@ -94,6 +95,49 @@ static void testPairing()
     check("starts within 5 cycles from any moment", late == 0 && resets > 0);
 }
 
+/* counter 2.7% fast as on dante064, answers with 1 ms of noise */
+static void testClock()
+{
+    const double fast = 1.0265;
+    const int64_t s = 1000000000LL, epoch = 1800000000LL * s;
+    const double guesses[] = {1.0 / fast, 1.0};         /* tick right / no guess at all */
+    for (int g = 0; g < 2; g++) {
+        ClockModel m(guesses[g]);
+        uint32_t seed = 7;
+        double worst = 0.0, holdover = 0.0;
+        bool forward = true;
+        int64_t last = 0;
+        int next = 0;
+        for (int t = 0; t < 4 * 3600; t++) {            /* true seconds */
+            int64_t c = (int64_t) (t * fast * 1e9) + 5 * s, now = epoch + t * s;
+            bool answers = t < 2 * 3600 || t > 3 * 3600;         /* an hour without */
+            if (t == next) {
+                seed = seed * 1664525u + 1013904223u;
+                if (answers) m.sync(c, now + (int) ((seed >> 16) % 2001) * 1000 - 1000000);
+                next += t < 60 ? 15 : 60;
+            }
+            int64_t mine = m.now(c);
+            double error = fabs((double) (mine - now) * 1e-9);
+            if (t > 600 && answers) worst = error > worst ? error : worst;
+            if (!answers) holdover = error > holdover ? error : holdover;
+            if (t > 600 && mine <= last) forward = false;
+            last = mine;
+        }
+        printf("     worst error %.4f s, %.4f s in an hour without servers, rate %.6f\n", worst,
+               holdover, m.rate());
+        check(g ? "clock: also from a wrong rate" : "clock: time and rate", worst < 0.01 &&
+              fabs(m.rate() * fast - 1.0) < 5e-6 && forward);
+        check("clock: an hour without servers", holdover < 0.05);
+    }
+    ClockModel m(1.0);
+    m.sync(0, epoch);
+    m.sync(60 * s, epoch + 60 * s);
+    check("clock: one wrong answer is not used", m.sync(120 * s, epoch + 500 * s) == ClockModel::Suspect &&
+          m.now(120 * s) == epoch + 120 * s && m.sync(180 * s, epoch + 180 * s) == ClockModel::Slewed);
+    check("clock: a confirmed change is", m.sync(240 * s, epoch + 740 * s) == ClockModel::Suspect &&
+          m.sync(300 * s, epoch + 800 * s) == ClockModel::Stepped && m.now(300 * s) == epoch + 800 * s);
+}
+
 int main(int argc, char **argv)
 {
     std::string dir = argc > 1 ? argv[1] : "tests/data", error, line;
@@ -101,6 +145,7 @@ int main(int argc, char **argv)
     double trim[kMonitors] = {0}, b[kMonitors] = {0}, t[kMonitors] = {0};
 
     testPairing();
+    testClock();
 
     /* calibration files */
     check("Bergoz table", parseGainTable(slurp(dir + "/WCMCalBergoz"), &bergoz, &error) &&
