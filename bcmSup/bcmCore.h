@@ -1,0 +1,116 @@
+/*
+ * LINAC beam charge monitors of dante064: hardware access and processing.
+ *
+ * One module for what were two programs: wcproto_server (C: timing word, ADCs,
+ * charge, sums) and DEVIL613 (LabVIEW: calibration tables, gain lines, commands).
+ * No EPICS dependencies: see tests/test_core.cpp.
+ */
+#ifndef BCM_CORE_H
+#define BCM_CORE_H
+
+#include <stdint.h>
+
+#include <string>
+
+namespace bcm {
+
+const int kMonitors = 9;                /* ADC channels 0..8 */
+const int kAdcChannels = 16;
+const int kStates = 4;                  /* LSP, LBT, LAC, AMR */
+const int kModes = 2;                   /* 0 electrons, 1 positrons */
+const int kLines = 8;                   /* digital lines of a Bergoz module */
+const int kGains = 7;
+
+extern const char *const kMonitorName[kMonitors];
+extern const int kGainDb[kGains];
+
+/* A window on the VME bus; false on a bus error */
+class BusIo {
+public:
+    virtual ~BusIo() {}
+    virtual bool read16(unsigned offset, uint16_t *value) = 0;
+    virtual bool write16(unsigned offset, uint16_t value) = 0;
+    virtual bool read8(unsigned offset, uint8_t *value) = 0;
+    virtual bool write8(unsigned offset, uint8_t value) = 0;
+};
+
+/* ---- timing state word, A16 0x0000 ---- */
+
+const uint16_t kTswMask = 0x3fff;
+struct Timing { int state, mode; };     /* state -1: no beam */
+Timing decodeTsw(uint16_t tsw);
+/* the word as wcproto_server built it for a forced state / mode; -1: not forced */
+uint16_t forceTsw(uint16_t tsw, int state, int mode);
+/* monitors the beam goes through, bit n = monitor n: only these are summed */
+unsigned monitorsOnPath(int state, int mode);
+
+/* ---- GreenSpring IP-HiADC, 16 channels, external strobe ---- */
+
+class HiAdc {
+public:
+    enum Status { Waiting, Partial, Ready, Overrun, BusError };
+    HiAdc(BusIo &io, unsigned offset) : io_(io), offset_(offset) {}
+    /* as HiADC_initForFullRead.vi; false: see error */
+    bool init(bool range10V, std::string *error);
+    Status poll();
+    bool read(int16_t counts[kAdcChannels]);
+    bool reset();                       /* all channels back to tracking */
+private:
+    BusIo &io_;
+    unsigned offset_;
+};
+
+/* ---- gain, inversion and calibration lines: VMIO14 on an OR VMIO12 carrier ---- */
+
+enum Line { LineGain = 0, LineInvert = 6, LineCal = 7 };
+struct LinePosition { int port, bit; };
+/* 72 consecutive lines, 12 on the even ports and 8 on the odd ones */
+LinePosition linePosition(int monitor, int line);
+
+bool gainToBits(int dB, uint8_t *bits);     /* bits 0-5; false: not a legal gain */
+int bitsToGain(uint8_t bits);               /* -1: not a legal pattern */
+
+class LineCarrier {
+public:
+    explicit LineCarrier(BusIo &io) : io_(io) {}
+    /* resets the four CIOs and sets all the ports as outputs. The lines get the
+     * values of lines[] (bit n = line n of the monitor) before they are enabled. */
+    bool init(const uint8_t lines[kMonitors], std::string *error);
+    bool write(const uint8_t lines[kMonitors]);
+    bool read(uint8_t lines[kMonitors]);
+private:
+    bool writeReg(unsigned cio, uint8_t reg, uint8_t value);
+    bool readReg(unsigned cio, uint8_t reg, uint8_t *value);
+    BusIo &io_;
+};
+
+/* ---- calibration files of the DCS (prefs/WCM) ---- */
+
+struct GainTable {
+    GainTable() : rows(0) {}
+    enum { MaxRows = 16 };
+    int rows;
+    double gain[MaxRows], factor[MaxRows][kMonitors];
+    bool find(int dB, double factor[kMonitors]) const;
+};
+bool parseGainTable(const std::string &text, GainTable *table, std::string *error);
+bool parseTrim(const std::string &text, double trim[kMonitors], std::string *error);
+
+/* ---- processing ---- */
+
+double adcScale(bool range10V);             /* V per count */
+
+struct Totals {                             /* the histograms of the C program */
+    Totals() { clear(); }
+    void clear();
+    double charge[kModes][kStates][kMonitors];      /* nC */
+    int events[kModes][kStates];
+};
+
+/* charge in nC, always positive as in the C program; NaN without a factor */
+double toCharge(double volts, double factor);
+/* calibration signal / expected charge, a pure number; NaN without factors */
+double calibrationRatio(double volts, double trim, double factor);
+
+} /* namespace bcm */
+#endif

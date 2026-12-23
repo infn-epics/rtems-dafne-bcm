@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://github.com/epics-containers/ibek/releases/download/3.1.2/ibek.support.schema.json
+
+module: DafneBcm
+
+entity_models:
+  - name: Monitors
+    description: |-
+      LINAC beam charge monitors of dante064: nine Bergoz modules on two IP-HiADC,
+      timing state word and gain lines on a VMIO12 carrier. Does what the
+      wcproto_server C program and DEVIL613 did.
+    parameters:
+      PORT:
+        type: id
+        description: |-
+          Asyn port name
+      P:
+        type: str
+        description: |-
+          Record prefix
+      R:
+        type: str
+        description: |-
+          Record suffix of the system records
+        default: "BCM:"
+      mode:
+        type: enum
+        description: |-
+          The VME boards, or SIM: simulated boards
+        values:
+          VME:
+          SIM:
+        default: VME
+      tsw_address:
+        type: str
+        description: |-
+          A16 address of the timing state word
+        default: "0x0000"
+      adc_address:
+        type: str
+        description: |-
+          A16 address of the IP carrier with the HiADCs
+        default: "0x6000"
+      signal_module:
+        type: int
+        description: |-
+          HiADC module of the signals
+        default: 0
+      cal_module:
+        type: int
+        description: |-
+          HiADC module of the calibration signals
+        default: 1
+      adc_range:
+        type: int
+        description: |-
+          ADC range, 5 or 10 V
+        default: 10
+      lines_address:
+        type: str
+        description: |-
+          A16 address of the VMIO12 carrier with the gain lines
+        default: "0x1e00"
+      drive_lines:
+        type: bool
+        description: |-
+          Set gain, inversion and calibration lines (20 dB, off, off at start, as
+          DEVIL613). false: only read them
+        default: true
+      cal_dir:
+        type: str
+        description: |-
+          Directory of WCMCalBergoz, WCMCalToroids and WCMTrimFactors
+        default: "/epics/calib"
+      poll_ms:
+        type: int
+        description: |-
+          Poll period [ms], not below the 10 ms clock tick on RTEMS-pc686
+        default: 10
+    pre_init:
+      - value: |
+          BcmConfigure("{{PORT}}", "{{mode}}", {{tsw_address}}, {{adc_address}}, {{signal_module}}, {{cal_module}}, {{adc_range}}, {{lines_address}}, {{1 if drive_lines else 0}}, "{{cal_dir}}", {{poll_ms}})
+    databases:
+      - file: "$(DAFNEBCM)/db/bcm.template"
+        args:
+          P:
+          R:
+          PORT:
+
+  - name: Monitor
+    description: |-
+      Records of one beam charge monitor
+    parameters:
+      PORT:
+        type: object
+        description: |-
+          Asyn port of the Monitors
+      P:
+        type: str
+        description: |-
+          Record prefix
+      R:
+        type: str
+        description: |-
+          Record suffix, e.g. BCMTE001:
+      M:
+        type: int
+        description: |-
+          ADC channel, 0-8 = TE001 TP001 TT002 TL001 TR001 TT001 TB002 TE002 TM001
+    databases:
+      - file: "$(DAFNEBCM)/db/bcmMonitor.template"
+        args:
+          P:
+          R:
+          PORT:
+          M:

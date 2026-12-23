@@ -1,0 +1,345 @@
+# LINAC beam charge monitors, the whole system. macros: P, R prefix; PORT asyn port
+
+record(bi, "$(P)$(R)Simulated") {
+    field(DESC, "Simulated boards, not the real ones")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)SIMULATED")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Real")
+    field(ONAM, "SIMULATED")
+    field(OSV, "MINOR")
+}
+
+record(bi, "$(P)$(R)TswOnline") {
+    field(DESC, "Timing word answers")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)TSW_ONLINE")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Off line")
+    field(ONAM, "On line")
+    field(ZSV, "MAJOR")
+}
+
+record(bi, "$(P)$(R)AdcOnline") {
+    field(DESC, "ADCs answer")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)ADC_ONLINE")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Off line")
+    field(ONAM, "On line")
+    field(ZSV, "MAJOR")
+}
+
+record(bi, "$(P)$(R)LinesOnline") {
+    field(DESC, "Gain lines board answers")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)CARRIER_ONLINE")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Off line")
+    field(ONAM, "On line")
+    field(ZSV, "MAJOR")
+}
+
+record(bi, "$(P)$(R)CalLoaded") {
+    field(DESC, "Calibration files read")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)CAL_LOADED")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "No")
+    field(ONAM, "Yes")
+    field(ZSV, "MAJOR")
+}
+
+record(calc, "$(P)$(R)Connected") {
+    field(DESC, "Everything on line")
+    field(INPA, "$(P)$(R)TswOnline CP MS")
+    field(INPB, "$(P)$(R)AdcOnline CP MS")
+    field(INPC, "$(P)$(R)LinesOnline CP MS")
+    field(INPD, "$(P)$(R)CalLoaded CP MS")
+    field(CALC, "A&&B&&C&&D")
+}
+
+record(waveform, "$(P)$(R)Message") {
+    field(DESC, "Last message")
+    field(DTYP, "asynOctetRead")
+    field(INP, "@asyn($(PORT),0)MESSAGE")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "CHAR")
+    field(NELM, "256")
+}
+
+record(bi, "$(P)$(R)Error") {
+    field(DESC, "The last message is an error")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)ERROR")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "OK")
+    field(ONAM, "Error")
+    field(OSV, "MINOR")
+}
+
+record(bo, "$(P)$(R)Enable") {
+    field(DESC, "Acquisition")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)ENABLE")
+    field(ZNAM, "Stop")
+    field(ONAM, "Run")
+}
+
+record(longin, "$(P)$(R)Updates") {
+    field(DESC, "Events with a machine state")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)UPDATES")
+    field(SCAN, "I/O Intr")
+}
+
+record(longin, "$(P)$(R)NoBeam") {
+    field(DESC, "Events without a machine state")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)NO_BEAM")
+    field(SCAN, "I/O Intr")
+}
+
+record(longin, "$(P)$(R)Timeouts") {
+    field(DESC, "Events seen by one ADC only")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)TIMEOUTS")
+    field(SCAN, "I/O Intr")
+}
+
+record(longin, "$(P)$(R)OverrunsE") {
+    field(DESC, "Strobe overruns, electrons")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)OVERRUNS_E")
+    field(SCAN, "I/O Intr")
+}
+
+record(longin, "$(P)$(R)MismatchesE") {
+    field(DESC, "Timing changed at the strobe, electrons")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)MISMATCHES_E")
+    field(SCAN, "I/O Intr")
+}
+
+record(longin, "$(P)$(R)OverrunsP") {
+    field(DESC, "Strobe overruns, positrons")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)OVERRUNS_P")
+    field(SCAN, "I/O Intr")
+}
+
+record(longin, "$(P)$(R)MismatchesP") {
+    field(DESC, "Timing changed at the strobe, positrons")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)MISMATCHES_P")
+    field(SCAN, "I/O Intr")
+}
+
+record(ai, "$(P)$(R)Rate") {
+    field(DESC, "Events per second")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),0)RATE")
+    field(SCAN, "I/O Intr")
+    field(EGU, "Hz")
+    field(PREC, "1")
+}
+
+record(ai, "$(P)$(R)DataAge") {
+    field(DESC, "Time since the last strobe")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),0)AGE")
+    field(SCAN, "I/O Intr")
+    field(EGU, "s")
+    field(PREC, "0")
+    field(HIGH, "60")
+    field(HSV, "MINOR")
+}
+
+record(longin, "$(P)$(R)TSW") {
+    field(DESC, "Timing state word of the last event")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)TSW")
+    field(SCAN, "I/O Intr")
+}
+
+record(mbbi, "$(P)$(R)State") {
+    field(DESC, "Machine state of the last event")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)STATE")
+    field(SCAN, "I/O Intr")
+    field(ZRST, "No beam")
+    field(ZRVL, "0")
+    field(ONVL, "1")
+    field(TWVL, "2")
+    field(THVL, "3")
+    field(FRVL, "4")
+    field(ONST, "LSP")
+    field(TWST, "LBT")
+    field(THST, "LAC")
+    field(FRST, "AMR")
+    field(NOBT, "3")
+}
+
+record(bi, "$(P)$(R)Mode") {
+    field(DESC, "Particles of the last event")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)MODE")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Electrons")
+    field(ONAM, "Positrons")
+}
+
+record(mbbo, "$(P)$(R)ForceState") {
+    field(DESC, "Test: state instead of the timing word")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)FORCE_STATE")
+    field(ZRST, "Off")
+    field(ZRVL, "0")
+    field(ONVL, "1")
+    field(TWVL, "2")
+    field(THVL, "3")
+    field(FRVL, "4")
+    field(ONST, "LSP")
+    field(TWST, "LBT")
+    field(THST, "LAC")
+    field(FRST, "AMR")
+    field(NOBT, "3")
+}
+
+record(mbbo, "$(P)$(R)ForceMode") {
+    field(DESC, "Test: particles instead of the word")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)FORCE_MODE")
+    field(ZRVL, "0")
+    field(ONVL, "1")
+    field(TWVL, "2")
+    field(ZRST, "Off")
+    field(ONST, "Electrons")
+    field(TWST, "Positrons")
+    field(NOBT, "2")
+}
+
+record(bo, "$(P)$(R)TswCheck") {
+    field(DESC, "Discard events with changed timing")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)TSW_CHECK")
+    field(ZNAM, "Count only")
+    field(ONAM, "Discard")
+}
+
+record(bo, "$(P)$(R)Init") {
+    field(DESC, "ADCs and lines again, INV and CAL off")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)INIT")
+    field(ZNAM, "Idle")
+    field(ONAM, "Init")
+}
+
+record(bo, "$(P)$(R)CalLoad") {
+    field(DESC, "Read the calibration files again")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)LOAD")
+    field(ZNAM, "Idle")
+    field(ONAM, "Load")
+}
+
+record(bo, "$(P)$(R)Calibrate") {
+    field(DESC, "CALI: measure the factors")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)CALIBRATE")
+    field(ZNAM, "Idle")
+    field(ONAM, "Calibrate")
+}
+
+record(bi, "$(P)$(R)CalBusy") {
+    field(DESC, "Waiting for an event to calibrate")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)CALIBRATE")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Idle")
+    field(ONAM, "Waiting")
+}
+
+record(bo, "$(P)$(R)CalApply") {
+    field(DESC, "Multiply the signals by CalFactor")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)CAL_APPLY")
+    field(ZNAM, "Off")
+    field(ONAM, "On")
+}
+
+record(bo, "$(P)$(R)TestPattern") {
+    field(DESC, "Test: fixed ADC values")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)TEST_PATTERN")
+    field(ZNAM, "Off")
+    field(ONAM, "FIXED VALUES")
+    field(OSV, "MINOR")
+}
+
+record(bo, "$(P)$(R)SumReset") {
+    field(DESC, "Clear the sums")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),0)RESET")
+    field(ZNAM, "Idle")
+    field(ONAM, "Reset")
+}
+
+record(bi, "$(P)$(R)SumsPaused") {
+    field(DESC, "A monitor is in calibration: no sums")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)SUMS_PAUSED")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Running")
+    field(ONAM, "Paused")
+    field(OSV, "MINOR")
+}
+
+record(waveform, "$(P)$(R)Charges") {
+    field(DESC, "Charges by ADC channel")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),0)CHARGES")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "9")
+    field(EGU, "nC")
+    field(PREC, "3")
+}
+
+record(waveform, "$(P)$(R)RawSignals") {
+    field(DESC, "Signal ADC")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),0)RAW_MON")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "16")
+    field(EGU, "counts")
+}
+
+record(waveform, "$(P)$(R)RawCal") {
+    field(DESC, "Calibration ADC")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),0)RAW_CAL")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "16")
+    field(EGU, "counts")
+}
+
+record(waveform, "$(P)$(R)EventsE") {
+    field(DESC, "Electron events LSP LBT LAC AMR")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),0)EVENTS_E")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "4")
+}
+
+record(waveform, "$(P)$(R)EventsP") {
+    field(DESC, "Positron events LSP LBT LAC AMR")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),0)EVENTS_P")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "4")
+}

@@ -1,0 +1,51 @@
+ioc_name: dante064
+description: LINAC beam charge monitors (VMIVME-7750), replaces DEVIL613 and wcproto_server
+entities:
+  - type: DafneBcm.Monitors
+    PORT: BCM
+    P: "LINAC:DIAG:"
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTE001:"
+    M: 0
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTP001:"
+    M: 1
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTT002:"
+    M: 2
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTL001:"
+    M: 3
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTR001:"
+    M: 4
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTT001:"
+    M: 5
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTB002:"
+    M: 6
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTE002:"
+    M: 7
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "LINAC:DIAG:"
+    R: "BCMTM001:"
+    M: 8

@@ -1,0 +1,10 @@
+O.*/
+/bin/
+/db/
+/dbd/
+/include/
+/lib/
+/build/
+configure/RELEASE.local
+.DS_Store
+__pycache__/

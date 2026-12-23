@@ -1,0 +1,52 @@
+ioc_name: dante064
+description: Beam charge monitors, simulated boards, for tests/qemu
+entities:
+  - type: DafneBcm.Monitors
+    PORT: BCM
+    P: "TEST:"
+    mode: SIM
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTE001:"
+    M: 0
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTP001:"
+    M: 1
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTT002:"
+    M: 2
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTL001:"
+    M: 3
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTR001:"
+    M: 4
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTT001:"
+    M: 5
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTB002:"
+    M: 6
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTE002:"
+    M: 7
+  - type: DafneBcm.Monitor
+    PORT: BCM
+    P: "TEST:"
+    R: "BCMTM001:"
+    M: 8

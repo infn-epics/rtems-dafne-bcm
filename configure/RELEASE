@@ -1,0 +1,7 @@
+# Location of external support modules.
+# Site paths (ASYN, EPICS_BASE) go in RELEASE.local, next to the module or in
+# this directory (the epics-containers build provides it).
+TEMPLATE_TOP=$(EPICS_BASE)/templates/makeBaseApp/top
+
+-include $(TOP)/../RELEASE.local
+-include $(TOP)/configure/RELEASE.local

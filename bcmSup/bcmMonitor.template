@@ -1,0 +1,190 @@
+# One beam charge monitor. macros: P, R prefix; PORT asyn port; M monitor = ADC channel 0-8
+# The arrays by state are LSP, LBT, LAC, AMR
+
+record(ai, "$(P)$(R)Charge") {
+    field(DESC, "Charge of the last event")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),$(M))CHARGE")
+    field(SCAN, "I/O Intr")
+    field(EGU, "nC")
+    field(PREC, "3")
+}
+
+record(waveform, "$(P)$(R)ChargeE") {
+    field(DESC, "Last charge by state, electrons")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),$(M))BY_STATE_E")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "4")
+    field(EGU, "nC")
+    field(PREC, "3")
+}
+
+record(waveform, "$(P)$(R)SumE") {
+    field(DESC, "Charge summed by state, electrons")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),$(M))SUM_E")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "4")
+    field(EGU, "nC")
+    field(PREC, "1")
+}
+
+record(waveform, "$(P)$(R)HistoryE") {
+    field(DESC, "Last charges, electrons")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),$(M))HISTORY_E")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "1000")
+    field(EGU, "nC")
+    field(PREC, "3")
+}
+
+record(waveform, "$(P)$(R)ChargeP") {
+    field(DESC, "Last charge by state, positrons")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),$(M))BY_STATE_P")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "4")
+    field(EGU, "nC")
+    field(PREC, "3")
+}
+
+record(waveform, "$(P)$(R)SumP") {
+    field(DESC, "Charge summed by state, positrons")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),$(M))SUM_P")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "4")
+    field(EGU, "nC")
+    field(PREC, "1")
+}
+
+record(waveform, "$(P)$(R)HistoryP") {
+    field(DESC, "Last charges, positrons")
+    field(DTYP, "asynFloat64ArrayIn")
+    field(INP, "@asyn($(PORT),$(M))HISTORY_P")
+    field(SCAN, "I/O Intr")
+    field(FTVL, "DOUBLE")
+    field(NELM, "1000")
+    field(EGU, "nC")
+    field(PREC, "3")
+}
+
+record(ai, "$(P)$(R)Volts") {
+    field(DESC, "Signal")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),$(M))VOLTS")
+    field(SCAN, "I/O Intr")
+    field(EGU, "V")
+    field(PREC, "4")
+}
+
+record(ai, "$(P)$(R)CalVolts") {
+    field(DESC, "Calibration signal")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),$(M))CAL_VOLTS")
+    field(SCAN, "I/O Intr")
+    field(EGU, "V")
+    field(PREC, "4")
+}
+
+record(ai, "$(P)$(R)Factor") {
+    field(DESC, "Conversion factor at this gain")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),$(M))FACTOR")
+    field(SCAN, "I/O Intr")
+    field(EGU, "V/nC")
+    field(PREC, "3")
+}
+
+record(ai, "$(P)$(R)Trim") {
+    field(DESC, "Trim factor")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),$(M))TRIM")
+    field(SCAN, "I/O Intr")
+    field(EGU, "nC")
+    field(PREC, "3")
+}
+
+record(ai, "$(P)$(R)CalFactor") {
+    field(DESC, "Measured calibration factor")
+    field(DTYP, "asynFloat64")
+    field(INP, "@asyn($(PORT),$(M))CAL_FACTOR")
+    field(SCAN, "I/O Intr")
+    field(PREC, "4")
+}
+
+record(mbbo, "$(P)$(R)Gain") {
+    field(DESC, "Gain of the amplifier")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),$(M))GAIN")
+    field(ZRVL, "6")
+    field(ONVL, "12")
+    field(TWVL, "18")
+    field(THVL, "20")
+    field(FRVL, "26")
+    field(FVVL, "32")
+    field(SXVL, "40")
+    field(ZRST, "6 dB")
+    field(ONST, "12 dB")
+    field(TWST, "18 dB")
+    field(THST, "20 dB")
+    field(FRST, "26 dB")
+    field(FVST, "32 dB")
+    field(SXST, "40 dB")
+    field(NOBT, "6")
+    info(asyn:READBACK, "1")
+}
+
+record(longin, "$(P)$(R)GainRB") {
+    field(DESC, "Gain read from the lines")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),$(M))GAIN_RBV")
+    field(SCAN, "I/O Intr")
+    field(EGU, "dB")
+    field(LOLO, "0")
+    field(LLSV, "MAJOR")
+}
+
+record(bo, "$(P)$(R)Invert") {
+    field(DESC, "Inversion line")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),$(M))INVERT")
+    field(ZNAM, "Off")
+    field(ONAM, "On")
+    info(asyn:READBACK, "1")
+}
+
+record(bi, "$(P)$(R)InvertRB") {
+    field(DESC, "Inversion line read back")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),$(M))INVERT_RBV")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Off")
+    field(ONAM, "On")
+}
+
+record(bo, "$(P)$(R)CalLine") {
+    field(DESC, "Calibration line")
+    field(DTYP, "asynInt32")
+    field(OUT, "@asyn($(PORT),$(M))CAL")
+    field(ZNAM, "Off")
+    field(ONAM, "On")
+    info(asyn:READBACK, "1")
+}
+
+record(bi, "$(P)$(R)CalLineRB") {
+    field(DESC, "Calibration line read back")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),$(M))CAL_RBV")
+    field(SCAN, "I/O Intr")
+    field(ZNAM, "Off")
+    field(ONAM, "On")
+    field(OSV, "MINOR")
+}
