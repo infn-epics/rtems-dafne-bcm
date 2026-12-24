@@ -120,6 +120,13 @@ u0, t0 = get("BCM:Updates")[0], time.time()
 time.sleep(5)
 rate = (get("BCM:Updates")[0] - u0) / (time.time() - t0)
 check("every event of the simulation (10 Hz)", 8.5 < rate < 11, f"{rate:.1f} Hz")
+late = get("BCM:LatePolls")[0]
+time.sleep(3)
+late = get("BCM:LatePolls")[0] - late
+# of 300 polls 20-40 are late because QEMU gives the ticks unevenly (no tick is missed);
+# with epicsThreadSleep(0.01), which lasts two ticks, 130 of 150
+check("polled at every tick", late < 75, late)
+print(f"     {late:.0f} late polls in 3 s")
 check("no overruns, timeouts or events without state",
       get("BCM:OverrunsE", "BCM:OverrunsP", "BCM:Timeouts", "BCM:NoBeam") == [[0]] * 4)
 

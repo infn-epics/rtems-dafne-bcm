@@ -73,7 +73,8 @@ public:
         None,
         Event,          /* read both ADCs: before() and at() are its words */
         ResetCal, ResetMon,     /* that ADC holds the cycle before the one of the other */
-        Overrun, TimedOut, Skip,        /* reset both; Skip: word before not known */
+        Overrun, TimedOut, Skip,        /* reset both; Skip: word before not known, or
+                                         * polled too late to be sure of the cycle */
         BusError
     };
     EventPairing() { restart(); }
@@ -86,8 +87,11 @@ private:
     uint16_t before_, first_, eventBefore_, eventAt_;
     bool haveBefore_, fresh_;           /* fresh_: before_ not from an event */
     bool waiting_, calFirst_;           /* waiting_: one ADC only has data */
-    double since_;
+    double since_, last_;
 };
+/* s between two polls. A signal strobe waits 14.9 ms for the calibration strobe of the
+ * next cycle: polled later than that, the two look like one event. */
+const double kLatePoll = 0.0135;
 
 /* ---- gain, inversion and calibration lines: VMIO14 on an OR VMIO12 carrier ---- */
 

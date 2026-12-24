@@ -122,12 +122,15 @@ void EventPairing::restart()
     before_ = first_ = eventBefore_ = eventAt_ = 0;
     haveBefore_ = fresh_ = waiting_ = calFirst_ = false;
     since_ = 0.0;
+    last_ = -1.0;
 }
 
 EventPairing::Action EventPairing::poll(uint16_t tsw, HiAdc::Status cal, HiAdc::Status mon, double now)
 {
+    bool late = last_ >= 0.0 && now - last_ > kLatePoll;
     if (cal == HiAdc::BusError || mon == HiAdc::BusError) { restart(); return BusError; }
     if (cal == HiAdc::Overrun || mon == HiAdc::Overrun) { restart(); return Overrun; }
+    last_ = now;
     if (cal == HiAdc::Waiting && mon == HiAdc::Waiting) {
         /* only the first time: later it could be the word of the next strobe */
         if (!haveBefore_) {
@@ -150,7 +153,8 @@ EventPairing::Action EventPairing::poll(uint16_t tsw, HiAdc::Status cal, HiAdc::
             return action;
         }
         /* fresh and equal: taken in the 0.04 ms between the change and the strobe */
-        bool known = haveBefore_ && !(fresh_ && !((tsw ^ before_) & kTswMask));
+        bool known = haveBefore_ && !(fresh_ && !((tsw ^ before_) & kTswMask)) &&
+                     !(late && !waiting_);      /* waiting_: the order was seen */
         eventBefore_ = before_;
         eventAt_ = before_ = tsw;       /* now it is the word before the next event */
         haveBefore_ = true;

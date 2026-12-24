@@ -31,6 +31,45 @@ static std::string slurp(const std::string &path)
 /* The cycle measured on dante064 (word, calibration strobe after 0.04 ms, signal
  * strobe after 5.1), polled every 10 ms or so from any moment: each event must have
  * the strobes of one cycle, its word and the one before. */
+/* Polled every 20 ms, as when a sleep of 10 ms lasts two ticks: before, one event out of
+ * four had the strobes of two cycles, without any error. */
+static void testSlowPolling()
+{
+    int mixed = 0;
+    for (int run = 0; run < 40; run++) {
+        SimAdc adc;
+        HiAdc mon(adc, 0), cal(adc, 0x100);
+        std::string error;
+        mon.init(true, &error);
+        cal.init(true, &error);
+        EventPairing pairing;
+        double t = run * 0.5;
+        int nextCal = 1, nextMon = 1;
+        for (int n = 0; n < 1000; n++) {
+            t += run % 2 ? 20.006 : n % 7 ? 10.003 : 20.006;    /* always, or now and then */
+            for (;;) {
+                double c = nextCal * 20.0 + 0.04, m = nextMon * 20.0 + 5.0;
+                if (c > t && m > t) break;
+                int16_t data[kAdcChannels] = {0};
+                bool isCal = c < m;
+                data[0] = isCal ? nextCal++ : nextMon++;
+                adc.strobe(isCal, data);
+            }
+            int cycle = (int) floor(t / 20.0);
+            HiAdc::Status c = cal.poll(), m = mon.poll();
+            int16_t a[kAdcChannels], b[kAdcChannels];
+            switch (pairing.poll(cycle % 50 ? 1 + cycle % 2 : 4, c, m, t * 1e-3)) {
+            case EventPairing::None: break;
+            case EventPairing::Event: cal.read(a); mon.read(b); mixed += a[0] != b[0]; break;
+            case EventPairing::ResetCal: cal.reset(); break;
+            case EventPairing::ResetMon: mon.reset(); break;
+            default: cal.reset(); mon.reset();
+            }
+        }
+    }
+    check("no strobes of two cycles, however slow the polling", mixed == 0);
+}
+
 static void testPairing()
 {
     uint32_t seed = 1;
@@ -145,6 +184,7 @@ int main(int argc, char **argv)
     double trim[kMonitors] = {0}, b[kMonitors] = {0}, t[kMonitors] = {0};
 
     testPairing();
+    testSlowPolling();
     testClock();
 
     /* calibration files */

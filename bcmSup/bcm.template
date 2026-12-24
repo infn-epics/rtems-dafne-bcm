@@ -144,6 +144,13 @@ record(longin, "$(P)$(R)NoBeam") {
     field(SCAN, "I/O Intr")
 }
 
+record(longin, "$(P)$(R)LatePolls") {
+    field(DESC, "Boards polled too late, event lost")
+    field(DTYP, "asynInt32")
+    field(INP, "@asyn($(PORT),0)LATE_POLLS")
+    field(SCAN, "I/O Intr")
+}
+
 record(longin, "$(P)$(R)Timeouts") {
     field(DESC, "Events seen by one ADC only")
     field(DTYP, "asynInt32")

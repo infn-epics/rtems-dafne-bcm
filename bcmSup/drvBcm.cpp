@@ -31,6 +31,7 @@
 #include <devLib.h>
 #endif
 #ifdef __rtems__
+#include <rtems.h>
 #include <rtems/counter.h>
 #endif
 
@@ -159,7 +160,8 @@ private:
     std::vector<double> history_[kModes][kMonitors];
     int next_[kModes], filled_[kModes];
     bool historyChanged_, totalsChanged_;
-    int updates_, lastUpdates_, noBeam_, timeouts_;
+    int updates_, lastUpdates_, noBeam_, timeouts_, latePolls_;
+    double lastLoop_;
     int overruns_[kModes], mismatches_[kModes];
     double start_, lastEvent_, lastHousekeeping_, lastRetry_, nextShot_, simNext_;
     int16_t simMon_[kAdcChannels], simCal_[kAdcChannels];
@@ -168,7 +170,7 @@ private:
 
     /* system, address 0 */
     int pSimulated_, pTswOnline_, pAdcOnline_, pCarrierOnline_, pCalLoaded_, pRereads_, pMessage_, pError_;
-    int pClockSync_, pClockError_, pClockFast_, pClockAge_;
+    int pLatePolls_, pClockSync_, pClockError_, pClockFast_, pClockAge_;
     int pEnable_, pUpdates_, pNoBeam_, pTimeouts_, pOverruns_[kModes], pMismatches_[kModes];
     int pRate_, pAge_, pTsw_, pState_, pMode_, pForceState_, pForceMode_, pTswAt_;
     int pInit_, pLoad_, pCalibrate_, pCalApply_, pTestPattern_, pReset_, pSumsPaused_;
@@ -190,7 +192,8 @@ BcmDriver::BcmDriver(const char *port, const Config &config)
       c_(config), mon_(*config.adc, config.monModule * 0x100),
       cal_(*config.adc, config.calModule * 0x100), carrier_(*config.carrier), adcOnline_(false),
       tswOnline_(false), carrierOnline_(false), started_(false), commands_(0), calibrated_(false),
-      historyChanged_(false), totalsChanged_(true), updates_(0), lastUpdates_(0), noBeam_(0), timeouts_(0), start_(0.0),
+      historyChanged_(false), totalsChanged_(true), updates_(0), lastUpdates_(0), noBeam_(0), timeouts_(0), latePolls_(0),
+      lastLoop_(0.0), start_(0.0),
       lastEvent_(-1.0), lastHousekeeping_(0.0), lastRetry_(0.0), nextShot_(0.0), simNext_(0.0),
       shots_(0)
 {
@@ -209,6 +212,7 @@ BcmDriver::BcmDriver(const char *port, const Config &config)
         {"ENABLE", asynParamInt32, &pEnable_, 1},
         {"UPDATES", asynParamInt32, &pUpdates_, 0},
         {"NO_BEAM", asynParamInt32, &pNoBeam_, 0},
+        {"LATE_POLLS", asynParamInt32, &pLatePolls_, 0},
         {"TIMEOUTS", asynParamInt32, &pTimeouts_, 0},
         {"OVERRUNS_E", asynParamInt32, &pOverruns_[0], 0},
         {"OVERRUNS_P", asynParamInt32, &pOverruns_[1], 0},
@@ -660,6 +664,7 @@ void BcmDriver::housekeeping(double now)
     if (historyChanged_) publishHistory();
     checkCarrier();
     setIntegerParam(pRereads_, carrier_.rereads);
+    setIntegerParam(pLatePolls_, latePolls_);
     if (now - lastRetry_ >= kRetryPeriod) {
         lastRetry_ = now;
         if (!adcOnline_) initAdc();
@@ -695,11 +700,24 @@ void BcmDriver::simulate(double now)
     shots_++;
 }
 
+/* Until the tick. epicsThreadSleep(0.01) compares the time of the counter: when this is
+ * not faster than the tick it lasts two ticks, and strobes of two cycles look like one. */
+static void waitTicks(double seconds)
+{
+#ifdef __rtems__
+    double ticks = floor(seconds * rtems_clock_get_ticks_per_second() + 0.5);
+    rtems_task_wake_after(ticks > 1.0 ? (rtems_interval) ticks : 1);
+#else
+    epicsThreadSleep(seconds);
+#endif
+}
+
 void BcmDriver::run()
 {
     lock();
     started_ = true;
     start_ = lastHousekeeping_ = lastRetry_ = epicsMonotonicGet() * 1e-9;
+    lastLoop_ = start_ + 1.0;                   /* the set up is slow */
     loadCalibration();
     poll(start_);                               /* only the timing word: no ADC yet */
     if (!tswOnline_) message("timing word: no answer", true);
@@ -707,9 +725,11 @@ void BcmDriver::run()
     initCarrier();                              /* last: errors stay in Message */
     for (;;) {
         unlock();
-        epicsThreadSleep(c_.pollPeriod);
+        waitTicks(c_.pollPeriod);
         lock();
         double now = epicsMonotonicGet() * 1e-9;
+        if (now - lastLoop_ > c_.pollPeriod + kLatePoll - 0.01) latePolls_++;
+        lastLoop_ = now;
         unsigned commands = commands_;
         commands_ = 0;
         if (commands) execute(commands);

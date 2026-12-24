@@ -54,6 +54,9 @@ by `CalLoad`.
 - Timing measured on dante064 (`BcmTrace`): the timing word changes 0.04 ms before the strobe of
   the calibration ADC, the signal ADC strobes 5.1 ms later. An event has the word **before** the
   strobes, as in the C program; `TswAt` = "At strobe" takes the new one. To check with beam.
+- The polling waits for the system tick, not for 10 ms: on RTEMS 6 that sleep can last two ticks,
+  depending on the rate of the counter, and then one event out of four mixed two cycles without
+  any error. A poll too late to be sure is counted in `LatePolls` and its event is not used.
 - Strobes of two different cycles (the acquisition started between the two) are counted in
   `Mismatches` and not used. The C program did not notice.
 - `BcmTrace BCM 1000` on the IOC console prints when the timing word changes and when the

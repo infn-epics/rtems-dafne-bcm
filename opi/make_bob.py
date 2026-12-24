@@ -95,9 +95,10 @@ def screen():
     w = [rect("title_bar", 0, 0, 1240, 46, TEAL),
          label("LINAC Beam Charge Monitors  $(P):$(R)", 12, 8, 480, 30, 19, True, fg=WHITE)]
     for i, (text, name) in enumerate((("Timing", "TswOnline"), ("ADC", "AdcOnline"),
-                                      ("Gain lines", "LinesOnline"), ("Calibration", "CalLoaded"))):
-        x = 520 + 120 * i
-        w += [led(SYS + name, x, 13), label(text, x + 25, 11, 95, fg=WHITE)]
+                                      ("Gain lines", "LinesOnline"), ("Calibration", "CalLoaded"),
+                                      ("Clock", "ClockSync"))):
+        x = 508 + 100 * i
+        w += [led(SYS + name, x, 13), label(text, x + 23, 11, 76, fg=WHITE)]
     w += [update(SYS + "Simulated", 1010, 11, 90, align=1), toggle(SYS + "Enable", 1130, 9, 90, 28, GREEN)]
 
     # machine state and counters
@@ -148,7 +149,10 @@ def screen():
           label("Test only:", 12, y + 40, 70, bold=True), label("force state", 86, y + 40, 75),
           combo(SYS + "ForceState", 162, y + 40, 80), combo(SYS + "ForceMode", 248, y + 40, 100),
           label("fixed ADC values", 372, y + 40, 110), toggle(SYS + "TestPattern", 484, y + 40, 122, on=RED),
-          label("timing word", 640, y + 40, 100), toggle(SYS + "TswAt", 746, y + 40, 100)]
+          label("timing word", 640, y + 40, 100), toggle(SYS + "TswAt", 746, y + 40, 100),
+          label("Clock error", 862, y + 7, 80), update(SYS + "ClockError", 944, y + 7, 90, units=True),
+          label("CPU counter fast by", 1044, y + 7, 125), update(SYS + "ClockFast", 1168, y + 7, 66, prec=2),
+          label("Late polls", 862, y + 40, 80), update(SYS + "LatePolls", 944, y + 40, 90)]
 
     # last events and sums
     events, sums = [], []
